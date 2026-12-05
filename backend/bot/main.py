@@ -21,6 +21,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Cont
 
 from ..core.config import load_settings
 from ..core.db import open_db, tx
+from ..core.logsetup import setup_logging
 from ..core.dates import DateCondition, describe
 from ..core.notify.telegram import split_text
 from ..core.screens import SCREEN_TYPES, label
@@ -489,8 +490,7 @@ def build_app(settings) -> Application:
 
 
 def main():
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # 폴링 URL에 토큰이 찍히지 않게
+    setup_logging("bot")  # httpx 로그(폴링 URL에 토큰 포함)는 WARNING 이상만
     settings = load_settings()
     if not settings.telegram_bot_token:
         raise SystemExit("TELEGRAM_BOT_TOKEN이 없습니다 (.env 확인)")

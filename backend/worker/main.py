@@ -14,6 +14,7 @@ from ..core.alerts import AdminAlerter
 from ..core.cgv.client import CgvClient
 from ..core.config import load_settings
 from ..core.db import open_db
+from ..core.logsetup import setup_logging
 from ..core.notify.apns import ApnsNotifier
 from ..core.notify.dispatcher import dispatch_once
 from ..core.notify.telegram import TelegramNotifier
@@ -43,8 +44,7 @@ async def _sleep(stop: asyncio.Event, sec: float):
 
 
 async def main():
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # 요청 URL에 봇 토큰이 들어 있어 로그에 남기지 않는다
+    setup_logging("worker")
     settings = load_settings()
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

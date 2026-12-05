@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  CGV Watcher launchd 사용자 에이전트 템플릿. deploy/launchd/manage.sh install 이 __로 감싼 값을 채워
+  ~/Library/LaunchAgents/com.cgvwatcher.<이름>.plist 로 설치한다. 직접 고치지 말고 스크립트로 다시 설치할 것.
+  - RunAtLoad: 로그인(또는 설치) 시 자동 시작
+  - KeepAlive: 어떤 이유로든 종료되면 다시 시작 (ThrottleInterval: 재시작 사이 최소 30초)
+  - 로그: 앱이 LOG_DIR/<이름>.log 에 회전 기록. 아래 stdout/stderr 파일에는 크래시 출력만 남는다.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.cgvwatcher.__NAME__</string>
+    <key>ProgramArguments</key>
+    <array>
+__ARGS__
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__REPO__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>LOG_DIR</key>
+        <string>__LOGDIR__</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    <string>__LOGDIR__/__NAME__.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>__LOGDIR__/__NAME__.stderr.log</string>
+</dict>
+</plist>

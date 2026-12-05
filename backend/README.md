@@ -33,6 +33,40 @@ backend/.venv/bin/python -m backend.bot
 
 테스트: `backend/.venv/bin/python -m pytest`
 
+## 상시 운영 (launchd 자동 시작·자동 재시작)
+
+맥의 launchd 사용자 에이전트로 4개를 띄웁니다(sudo 불필요, 로그인 상태에서 동작).
+
+| 에이전트 | 하는 일 |
+|---|---|
+| `com.cgvwatcher.worker` / `.api` / `.bot` | 각 프로세스. 로그인 시 자동 시작, 종료되면 30초 뒤 자동 재시작 |
+| `com.cgvwatcher.caffeinate` | `caffeinate -s`: 전원 어댑터 연결 중 시스템 잠자기 방지(화면은 꺼져도 됨) |
+
+```bash
+deploy/launchd/manage.sh install          # 설치하고 바로 시작 (.env·가상환경 검사 포함). 다시 실행하면 재설치
+deploy/launchd/manage.sh status           # 상태·PID·마지막 종료 코드·잠자기 방지 여부
+deploy/launchd/manage.sh restart          # 전부 다시 시작 (.env를 바꾼 뒤). 하나만: restart worker
+deploy/launchd/manage.sh logs worker      # 로그 마지막 50줄. 계속 보기: logs worker -f
+deploy/launchd/manage.sh uninstall        # 전부 중지하고 제거
+```
+
+- 로그: `data/logs/<이름>.log` (5MB × 5개 회전). `<이름>.stderr.log`에는 로그 설정 전 크래시 출력만 남습니다.
+- 설치된 파일: `~/Library/LaunchAgents/com.cgvwatcher.*.plist` (템플릿: `deploy/launchd/service.plist.template`)
+- 이 저장소 폴더의 코드를 그대로 실행합니다. 코드를 바꾸거나 브랜치를 바꾼 뒤에는 `restart` 해야 반영됩니다.
+- 재부팅 후에는 **로그인해야** 시작됩니다(사용자 에이전트). FileVault를 쓰면 자동 로그인이 안 되므로 재부팅 뒤 한 번 로그인하세요.
+
+### 맥 잠자기 방지 (전원 연결·뚜껑 열린 상태 기준)
+
+1. **caffeinate 에이전트** (위 `install`에 포함): 전원 어댑터에 연결된 동안 시스템 잠자기를 막습니다. 화면은 평소처럼 꺼집니다.
+   확인: `pmset -g assertions | grep -i caffeinate` → `PreventSystemSleep` 항목이 보이면 동작 중.
+2. **시스템 설정**(권장, 이중 안전장치): 시스템 설정 → 배터리 → 옵션… → "전원 어댑터 사용 시 디스플레이가 꺼져 있을 때 자동으로 잠자기 방지" 켜기.
+   같은 효과를 터미널로: `sudo pmset -c sleep 0` (전원 연결 시 시스템 잠자기 끔), 확인 `pmset -g custom`.
+3. 주의
+   - **뚜껑을 닫으면 잠듭니다**(외부 모니터 없이 닫으면 위 설정과 관계없이). 운영 중에는 열어 두세요.
+   - **배터리로 바뀌면** caffeinate -s 효과가 없어져 잠들 수 있습니다. 깨어나면 worker는 이어서 돌지만 그 사이 감시·알림이 멈춥니다.
+   - 전원 연결 중 저전력 모드는 끄세요(타이머가 늦어질 수 있음).
+   - macOS 업데이트 자동 재시작 뒤에는 로그인 전까지 멈춥니다.
+
 ## 처음 쓰는 순서
 
 1. 봇에서 `/start` → 답장에 텔레그램 ID가 보입니다. `.env`의 `ADMIN_TELEGRAM_IDS`에 넣고 worker·api·bot을 다시 시작합니다.
