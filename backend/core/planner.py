@@ -1,0 +1,114 @@
+"""요청 계획.
+
+1) 모든 활성 규칙을 합쳐 조회 대상 (영화, 극장, 날짜) 집합을 만든다. 같은 대상은 한 번만 조회한다.
+   searchSchByMov 한 번이 그 날짜의 모든 상영관 종류를 돌려주므로 상영관 종류는 대상 키에 넣지 않는다.
+2) 지난 날짜는 뺀다. 원하는 상영관 종류가 이미 모두 열려 있고, 그 대상을 보는 규칙이 전부 once 모드면
+   더 볼 이유가 없으므로 뺀다(every 모드 규칙이 하나라도 있으면 새 회차를 봐야 하므로 남긴다).
+3) 우선순위별 조회 주기를 정한다.
+   hot  : 그 (영화, 극장)에서 회차가 확인된 가장 먼 날짜(frontier) 바로 다음 1~2일 — 다음에 열릴 가능성이 큼
+   warm : 이미 회차가 있는 날짜인데 원하는 종류만 아직 없음 / 아직 아무 회차도 없는 조합의 7일 이내
+   cold : frontier에서 3~7일 / 회차 정보가 없는 조합의 8~14일
+   far  : 그보다 먼 날짜
+   변화 없는 조회가 이어지면 주기를 최대 2배까지 늘린다. 전체 속도 상한은 RateLimiter가 따로 강제한다.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+
+from .dates import expand, time_ok
+from .store.rules import Rule
+from .timeutil import parse_ymd, ymd
+
+PRIORITY_ORDER = ("hot", "warm", "cold", "far")
+
+
+@dataclass
+class Target:
+    movie_no: str
+    theater_code: str
+    scn_date: str
+    screen_types: set[str] = field(default_factory=set)
+    rule_ids: set[int] = field(default_factory=set)
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return (self.movie_no, self.theater_code, self.scn_date)
+
+
+def rule_movies(rule: Rule, movies: dict[str, dict]) -> list[str]:
+    """규칙이 보는 영화 목록. all_new는 규칙을 만든 뒤 카탈로그에 새로 들어온 활성 영화 전부."""
+    if rule.movie_mode == "list":
+        return [m for m in rule.movies if movies.get(m, {}).get("active", 0)]
+    from .timeutil import from_iso
+
+    return [
+        no for no, m in movies.items()
+        if m["active"] and m["source"] != "legacy" and from_iso(m["created_at"]) >= rule.created_at
+    ]
+
+
+def rule_satisfied(rule: Rule, key: tuple[str, str, str], open_rows: list[dict]) -> bool:
+    """once 규칙이 이 대상에서 원하는 상영관 종류를 (시간대 조건까지 맞춰) 모두 열린 상태로 확인했는지."""
+    m, t, d = key
+    have = {
+        r["screen_type"] for r in open_rows
+        if r["movie_no"] == m and r["theater_code"] == t and r["scn_date"] == d
+        and time_ok(r["start_tm"], rule.time_from, rule.time_to)
+    }
+    return set(rule.screen_types) <= have
+
+
+def compute_targets(rules: list[Rule], movies: dict[str, dict], today: date, horizon_days: int,
+                    open_rows: list[dict]) -> dict[tuple[str, str, str], Target]:
+    targets: dict[tuple[str, str, str], Target] = {}
+    keep_reasons: dict[tuple[str, str, str], bool] = {}
+    for rule in rules:
+        if rule.status != "active":
+            continue
+        dates = [ymd(d) for d in expand(rule.date_cond, today, horizon_days)]
+        for m in rule_movies(rule, movies):
+            for t in rule.theaters:
+                for d in dates:
+                    key = (m, t, d)
+                    need = rule.notify_mode == "every" or not rule_satisfied(rule, key, open_rows)
+                    tg = targets.setdefault(key, Target(m, t, d))
+                    tg.screen_types.update(rule.screen_types)
+                    tg.rule_ids.add(rule.id)
+                    keep_reasons[key] = keep_reasons.get(key, False) or need
+    return {k: v for k, v in targets.items() if keep_reasons.get(k)}
+
+
+def priority_for(key: tuple[str, str, str], today: date, frontiers: dict[tuple[str, str], str],
+                 dates_with_schedule: set[tuple[str, str, str]]) -> str:
+    m, t, d = key
+    day = parse_ymd(d)
+    frontier = frontiers.get((m, t))
+    if frontier:
+        gap = (day - parse_ymd(frontier)).days
+        if key in dates_with_schedule:
+            return "warm"
+        if gap <= 0:
+            return "warm"  # frontier 이전인데 회차가 없는 날(휴관·편성 제외일 등)
+        if gap <= 2:
+            return "hot"
+        if gap <= 7:
+            return "cold"
+        return "far"
+    dist = (day - today).days
+    if dist <= 7:
+        return "warm"
+    if dist <= 14:
+        return "cold"
+    return "far"
+
+
+def interval_for(priority: str, unchanged_streak: int, settings) -> int:
+    base = {
+        "hot": settings.interval_hot_sec,
+        "warm": settings.interval_warm_sec,
+        "cold": settings.interval_cold_sec,
+        "far": settings.interval_far_sec,
+    }[priority]
+    factor = min(2.0, 1.0 + unchanged_streak / 20.0)
+    return int(min(settings.interval_max_sec, base * factor))
