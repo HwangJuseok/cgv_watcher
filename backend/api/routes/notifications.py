@@ -16,8 +16,24 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
 @router.get("")
-def history(limit: int = Query(50, ge=1, le=200), before: int | None = None, user=Depends(current_user), conn=Depends(get_conn)):
-    return ev_store.history(conn, user["id"], limit=limit, before_id=before)
+def history(limit: int = Query(50, ge=1, le=200), before: int | None = None, user=Depends(current_user),
+            conn=Depends(get_conn), settings=Depends(get_settings)):
+    """알림 내역. 화면에서 바로 쓰도록 영화·극장 이름, 상영관 표시명, 예매 링크를 채워 보낸다."""
+    from ...core.notify.message import booking_url
+    from ...core.screens import label
+    from ...core.store import catalog
+
+    movies = catalog.movies_by_no(conn)
+    theaters = catalog.theaters_by_code(conn)
+    out = ev_store.history(conn, user["id"], limit=limit, before_id=before)
+    for e in out:
+        p = e["payload"]
+        m, t = p.get("movie_no"), p.get("theater_code")
+        e["movie_name"] = movies.get(m, {}).get("name", p.get("movie_name") or m) if m else None
+        e["theater_name"] = theaters.get(t, {}).get("name", t) if t else None
+        e["screen_label"] = label(p["screen_type"]) if p.get("screen_type") else None
+        e["booking_url"] = booking_url(settings.booking_url_template, m, t, p.get("scn_date")) if t else None
+    return out
 
 
 @router.post("/test", status_code=202)

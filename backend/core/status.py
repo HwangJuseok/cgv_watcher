@@ -14,6 +14,7 @@ from datetime import datetime
 
 from .dates import describe, expand, time_ok
 from .planner import rule_movies
+from .notify.message import booking_url
 from .screens import label
 from .store import catalog, crawl, kv
 from .store.rules import Rule
@@ -86,7 +87,12 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
         "warnings": warnings,
         "open": [
             {"movie_no": m, "theater_code": t, "scn_date": d, "screen_type": s,
-             "showtimes": [{"start_tm": r["start_tm"], "screen_name": r["screen_name"], "free_seats": r["free_seats"]}
+             "movie_name": movies.get(m, {}).get("name", m), "theater_name": theaters.get(t, {}).get("name", t),
+             "screen_label": label(s),
+             "booking_url": booking_url(settings.booking_url_template, m, t, d),
+             "detected_at": min(r["first_seen_at"] for r in rs),
+             "showtimes": [{"start_tm": r["start_tm"], "screen_name": r["screen_name"], "free_seats": r["free_seats"],
+                            "total_seats": r["total_seats"]}
                            for r in sorted(rs, key=lambda x: x["start_tm"])]}
             for (m, t, d, s), rs in sorted(groups.items())
         ],
