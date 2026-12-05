@@ -1,0 +1,151 @@
+"""환경변수 기반 설정.
+
+api / worker / bot 세 프로세스가 모두 이 모듈로 설정을 읽는다.
+비밀값(봇 토큰, APNs 키, VAPID 개인키)은 .env 또는 실제 환경변수로만 주입하고 커밋하지 않는다.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+
+# CGV 접근 원칙: 기존 크롤러의 요청 간격(1.5초)보다 공격적으로 설정할 수 없다.
+MIN_ALLOWED_REQUEST_INTERVAL_SEC = 1.5
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _env(env: dict, key: str, default: str | None = None) -> str | None:
+    v = env.get(key)
+    if v is None or v.strip() == "":
+        return default
+    return v.strip()
+
+
+def _float(env, key, default):
+    return float(_env(env, key, str(default)))
+
+
+def _int(env, key, default):
+    return int(_env(env, key, str(default)))
+
+
+def _bool(env, key, default=False):
+    v = _env(env, key)
+    if v is None:
+        return default
+    return v.lower() in ("1", "true", "yes", "on")
+
+
+@dataclass(frozen=True)
+class Settings:
+    db_path: str = str(REPO_ROOT / "data" / "cgv_watcher.db")
+    tz_name: str = "Asia/Seoul"
+
+    # ── 텔레그램 ──
+    telegram_bot_token: str | None = None
+    admin_telegram_ids: frozenset[str] = field(default_factory=frozenset)
+
+    # ── CGV 요청 (보수적 기본값) ──
+    cgv_enabled: bool = True
+    cgv_impersonate: str = "chrome110"
+    request_timeout_sec: float = 10.0
+    request_min_interval_sec: float = 3.0  # 전체 요청 사이 최소 간격
+    max_requests_per_hour: int = 240  # 전체 요청 속도 상한 (슬라이딩 1시간)
+    interval_hot_sec: int = 60  # 오픈 임박 조합
+    interval_warm_sec: int = 180
+    interval_cold_sec: int = 600
+    interval_far_sec: int = 1800
+    interval_max_sec: int = 3600
+    horizon_days: int = 21  # "오늘 이후 전부"/요일 조건이 내다보는 일수
+    block_backoff_base_sec: int = 1800  # 차단 감지 시 첫 대기 (30분)
+    block_backoff_max_sec: int = 6 * 3600
+    error_streak_block_threshold: int = 5  # 연속 오류가 이만큼이면 차단 의심으로 보고 백오프
+    target_error_alert_threshold: int = 5  # 한 조합이 연속 실패하면 관리자 경고
+
+    # ── 알림 ──
+    batch_window_sec: float = 5.0  # 이 시간 안에 쌓인 알림은 한 메시지로 묶음
+    notify_max_attempts: int = 3
+    booking_url_template: str = "https://cgv.co.kr/"
+    apns_enabled: bool = False
+    apns_key_path: str | None = None
+    apns_key_id: str | None = None
+    apns_team_id: str | None = None
+    apns_topic: str | None = None  # 앱 번들 ID
+    apns_sandbox: bool = True
+    webpush_enabled: bool = False
+    vapid_private_key_path: str | None = None
+    vapid_public_key: str | None = None
+    vapid_subject: str | None = None  # "mailto:..." 형식
+
+    # ── API ──
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+    web_dist_dir: str = str(REPO_ROOT / "web" / "dist")
+    link_code_ttl_sec: int = 300
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.tz_name)
+
+
+def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
+    if env is None:
+        if dotenv:
+            load_dotenv(REPO_ROOT / ".env")
+        env = dict(os.environ)
+
+    admin_ids = frozenset(
+        x.strip() for x in (_env(env, "ADMIN_TELEGRAM_IDS", "") or "").split(",") if x.strip()
+    )
+    min_interval = _float(env, "CGV_REQUEST_MIN_INTERVAL_SEC", 3.0)
+    if min_interval < MIN_ALLOWED_REQUEST_INTERVAL_SEC:
+        raise ValueError(
+            f"CGV_REQUEST_MIN_INTERVAL_SEC={min_interval}는 허용 최소값 "
+            f"{MIN_ALLOWED_REQUEST_INTERVAL_SEC}초보다 작습니다."
+        )
+    token = _env(env, "TELEGRAM_BOT_TOKEN")
+    if token and token.startswith("여기에"):
+        token = None
+
+    return Settings(
+        db_path=_env(env, "DB_PATH", Settings.db_path),
+        tz_name=_env(env, "TZ_NAME", "Asia/Seoul"),
+        telegram_bot_token=token,
+        admin_telegram_ids=admin_ids,
+        cgv_enabled=_bool(env, "CGV_ENABLED", True),
+        cgv_impersonate=_env(env, "CGV_IMPERSONATE", "chrome110"),
+        request_timeout_sec=_float(env, "CGV_REQUEST_TIMEOUT_SEC", 10.0),
+        request_min_interval_sec=min_interval,
+        max_requests_per_hour=_int(env, "CGV_MAX_REQUESTS_PER_HOUR", 240),
+        interval_hot_sec=_int(env, "CGV_INTERVAL_HOT_SEC", 60),
+        interval_warm_sec=_int(env, "CGV_INTERVAL_WARM_SEC", 180),
+        interval_cold_sec=_int(env, "CGV_INTERVAL_COLD_SEC", 600),
+        interval_far_sec=_int(env, "CGV_INTERVAL_FAR_SEC", 1800),
+        interval_max_sec=_int(env, "CGV_INTERVAL_MAX_SEC", 3600),
+        horizon_days=_int(env, "WATCH_HORIZON_DAYS", 21),
+        block_backoff_base_sec=_int(env, "CGV_BLOCK_BACKOFF_BASE_SEC", 1800),
+        block_backoff_max_sec=_int(env, "CGV_BLOCK_BACKOFF_MAX_SEC", 6 * 3600),
+        error_streak_block_threshold=_int(env, "CGV_ERROR_STREAK_BLOCK_THRESHOLD", 5),
+        target_error_alert_threshold=_int(env, "CGV_TARGET_ERROR_ALERT_THRESHOLD", 5),
+        batch_window_sec=_float(env, "NOTIFY_BATCH_WINDOW_SEC", 5.0),
+        notify_max_attempts=_int(env, "NOTIFY_MAX_ATTEMPTS", 3),
+        booking_url_template=_env(env, "BOOKING_URL_TEMPLATE", "https://cgv.co.kr/"),
+        apns_enabled=_bool(env, "APNS_ENABLED", False),
+        apns_key_path=_env(env, "APNS_KEY_PATH"),
+        apns_key_id=_env(env, "APNS_KEY_ID"),
+        apns_team_id=_env(env, "APNS_TEAM_ID"),
+        apns_topic=_env(env, "APNS_TOPIC"),
+        apns_sandbox=_bool(env, "APNS_SANDBOX", True),
+        webpush_enabled=_bool(env, "WEBPUSH_ENABLED", False),
+        vapid_private_key_path=_env(env, "VAPID_PRIVATE_KEY_PATH"),
+        vapid_public_key=_env(env, "VAPID_PUBLIC_KEY"),
+        vapid_subject=_env(env, "VAPID_SUBJECT"),
+        api_host=_env(env, "API_HOST", "127.0.0.1"),
+        api_port=_int(env, "API_PORT", 8000),
+        web_dist_dir=_env(env, "WEB_DIST_DIR", Settings.web_dist_dir),
+        link_code_ttl_sec=_int(env, "LINK_CODE_TTL_SEC", 300),
+    )
