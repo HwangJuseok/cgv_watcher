@@ -8,3 +8,14 @@
 | `searchSchByMov_empty_data.json` | 같은 엔드포인트, `movNo=30001192&siteNo=0059&scnYmd=20261206` | `statusCode=0`, `data=[]` (상영 없음) |
 
 IMAX·ScreenX 회차가 포함된 응답 샘플은 아직 확보하지 못했다.
+
+## 시험 운영에서 관측한 값 (원본 JSON은 저장하지 않음)
+
+2026-12-05 1단계 worker 시험 운영 중 `searchSchByMov` 응답에서 DB 스냅샷으로 남은 값.
+`tests/test_parsing.py::test_classification_real_screenx_premium_grade`가 이 값을 쓴다.
+
+| 요청 | siteNo/siteNm | sascnsGradCd | sascnsGradNm | movkndDsplNm | scnsNm |
+|---|---|---|---|---|---|
+| movNo=30001192, siteNo=0059, scnYmd=20261211 | 0059 / CGV 영등포타임스퀘어 | 08 | 프리미엄관 | SCREENX 2D | 6관[SCREENX] (리클라이너,Laser) |
+
+IMAX·4DX 회차 샘플은 아직 없다.

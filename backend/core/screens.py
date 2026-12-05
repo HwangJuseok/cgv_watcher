@@ -2,13 +2,16 @@
 
 기존 크롤러처럼 응답 전체 문자열에서 키워드를 찾지 않는다. 회차 1건의 구조화된 필드만 본다.
 우선순위:
-  1) sascnsGradCd(상영관 등급 코드) → 관리자가 확인한 매핑(screen_grades.confirmed=1)
-  2) sascnsGradNm(상영관 등급명) 필드 값의 정규화 비교
-  3) 등급명이 일반/미상이면 movkndDsplNm(상영 포맷 표시명) 필드 값
+  1) (sascnsGradCd, movkndDsplNm) 쌍 → 관리자가 확인한 매핑(screen_grades.confirmed=1)
+  2) movkndDsplNm(상영 포맷 표시명) 값이 특별관 포맷을 가리키면 그것
+  3) sascnsGradNm(상영관 등급명) 값이 특별관을 가리키면 그것
+  4) 둘 다 일반 포맷이면 일반(STANDARD), 판단이 안 되면 OTHER
 
-확인된 사실(2026-12-05 fixture): sascnsGradCd=05 / sascnsGradNm="TEMPUR CINEMA" / movkndDsplNm="2D".
-IMAX·ScreenX·4DX 회차의 실제 필드 값은 아직 응답 샘플로 확인하지 못했다. 그래서 2)·3)의 이름 규칙은
-"자동 분류(미확인)"로 취급하고, 처음 보는 등급 코드가 나오면 관리자에게 알려 확인받는다.
+실제 응답으로 확인한 값 (2026-12-05):
+  - sascnsGradCd=05, sascnsGradNm="TEMPUR CINEMA", movkndDsplNm="2D"        (씨네드쉐프 용산)
+  - sascnsGradCd=08, sascnsGradNm="프리미엄관",     movkndDsplNm="SCREENX 2D" (영등포타임스퀘어 6관[SCREENX])
+등급 08 "프리미엄관"은 여러 특별관을 묶는 포괄 등급으로 보이므로, 등급 코드만으로 종류를 정하지 않는다.
+IMAX·4DX 회차의 실제 값은 아직 확인하지 못했다. 처음 보는 (등급, 포맷) 조합이 나오면 관리자에게 알린다.
 """
 from __future__ import annotations
 
@@ -62,18 +65,20 @@ def classify(
     grade_cd: str | None,
     grade_nm: str | None,
     movknd: str | None,
-    confirmed_map: dict[str, str] | None = None,
+    confirmed_map: dict[tuple[str, str], str] | None = None,
 ) -> tuple[str, bool]:
-    """(상영관 종류, 확인된 매핑 여부)를 돌려준다."""
-    if confirmed_map and grade_cd and grade_cd in confirmed_map:
-        return confirmed_map[grade_cd], True
+    """(상영관 종류, 관리자 확정 매핑 여부)를 돌려준다."""
+    if confirmed_map and grade_cd:
+        hit = confirmed_map.get((grade_cd, movknd or ""))
+        if hit:
+            return hit, True
 
-    by_grade = _by_name(grade_nm)
-    if by_grade and by_grade != "STANDARD":
-        return by_grade, False
     by_kind = _by_name(movknd)
     if by_kind and by_kind != "STANDARD":
         return by_kind, False
+    by_grade = _by_name(grade_nm)
+    if by_grade and by_grade != "STANDARD":
+        return by_grade, False
     if by_grade == "STANDARD" or (not grade_nm and by_kind == "STANDARD"):
         return "STANDARD", False
     return OTHER, False

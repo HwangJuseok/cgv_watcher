@@ -235,9 +235,10 @@ class Engine:
             typ, confirmed = classify(st.grade_cd, st.grade_nm, st.movknd, grade_map)
             classified.append((st, typ))
             if catalog.observe_grade(self.conn, st.grade_cd, st.grade_nm, st.movknd, typ, now):
-                alerts.append((f"grade:{st.grade_cd}",
-                               f"처음 보는 상영관 등급: sascnsGradCd={st.grade_cd} sascnsGradNm={st.grade_nm!r} "
-                               f"movkndDsplNm={st.movknd!r} → 자동 분류 {typ}. 맞는지 확인 후 관리자 API로 확정해 주세요."))
+                alerts.append((f"grade:{st.grade_cd}:{st.movknd}",
+                               f"처음 보는 상영관 등급·포맷: sascnsGradCd={st.grade_cd} sascnsGradNm={st.grade_nm!r} "
+                               f"movkndDsplNm={st.movknd!r} (상영관 {st.screen_name!r}) → 자동 분류 {typ}. "
+                               "맞는지 확인 후 관리자 API로 확정해 주세요."))
             catalog.upsert_screen(self.conn, th, st.screen_no, st.screen_name, typ, st.grade_cd, st.grade_nm, now)
 
         prev = crawl.load_snapshot(self.conn, key)

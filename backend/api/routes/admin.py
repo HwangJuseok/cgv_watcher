@@ -48,10 +48,10 @@ def grades(user=Depends(admin_user), conn=Depends(get_conn)):
     return catalog.list_grades(conn)
 
 
-@router.put("/screen-grades/{grade_cd}")
-def confirm(grade_cd: str, body: GradeConfirm, user=Depends(admin_user), conn=Depends(get_conn)):
+@router.put("/screen-grades")
+def confirm(body: GradeConfirm, user=Depends(admin_user), conn=Depends(get_conn)):
     if body.screen_type not in SCREEN_TYPES:
         raise HTTPException(422, f"상영관 종류는 {', '.join(SCREEN_TYPES)} 중 하나")
-    if not catalog.confirm_grade(conn, grade_cd, body.screen_type, utcnow()):
-        raise HTTPException(404, "아직 응답에서 본 적 없는 등급 코드입니다")
+    if not catalog.confirm_grade(conn, body.grade_cd, body.movknd, body.screen_type, utcnow()):
+        raise HTTPException(404, "아직 응답에서 본 적 없는 (등급 코드, 포맷) 조합입니다")
     return {"ok": True}

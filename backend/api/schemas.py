@@ -74,4 +74,6 @@ class ChannelPatch(BaseModel):
 
 
 class GradeConfirm(BaseModel):
+    grade_cd: str = Field(min_length=1, max_length=10)
+    movknd: str = Field(default="", max_length=40, description="movkndDsplNm 값 (예: 'SCREENX 2D')")
     screen_type: str

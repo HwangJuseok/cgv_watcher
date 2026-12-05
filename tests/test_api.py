@@ -73,7 +73,13 @@ def test_admin_only(client, conn):
     _, ha = login(client, conn, "999", admin=True)
     r = client.get("/api/v1/admin/stats", headers=ha)
     assert r.status_code == 200 and "last_1h" in r.json()["requests"]
-    assert client.put("/api/v1/admin/screen-grades/03", json={"screen_type": "IMAX"}, headers=ha).status_code == 404
+    body = {"grade_cd": "08", "movknd": "SCREENX 2D", "screen_type": "SCREENX"}
+    assert client.put("/api/v1/admin/screen-grades", json=body, headers=ha).status_code == 404  # 아직 본 적 없음
+    from backend.core.store import catalog
+    catalog.observe_grade(conn, "08", "프리미엄관", "SCREENX 2D", "SCREENX", utcnow())
+    assert client.put("/api/v1/admin/screen-grades", json=body, headers=h).status_code == 403
+    assert client.put("/api/v1/admin/screen-grades", json=body, headers=ha).status_code == 200
+    assert catalog.confirmed_grade_map(conn) == {("08", "SCREENX 2D"): "SCREENX"}
 
 
 def test_rule_crud_and_ownership(client, conn):

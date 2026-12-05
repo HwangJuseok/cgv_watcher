@@ -51,8 +51,19 @@ def test_classification_uses_fields_not_whole_text():
     assert classify("01", "일반", "4DX 2D")[0] == "4DX"
     assert classify("99", "SCREENX", "2D")[0] == "SCREENX"
     assert classify("77", "무언가 새 등급", "2D")[0] == "OTHER"
-    # 관리자가 확정한 코드 매핑이 이름보다 우선
-    assert classify("77", "무언가 새 등급", "2D", {"77": "IMAX"}) == ("IMAX", True)
+    # 관리자가 확정한 (등급 코드, 포맷) 매핑이 이름보다 우선. 같은 등급이라도 포맷이 다르면 적용되지 않음
+    assert classify("77", "무언가 새 등급", "2D", {("77", "2D"): "IMAX"}) == ("IMAX", True)
+    assert classify("77", "무언가 새 등급", "3D", {("77", "2D"): "IMAX"}) == ("OTHER", False)
+
+
+def test_classification_real_screenx_premium_grade():
+    """2026-12-05 시험 운영 실제 응답(영등포타임스퀘어 6관[SCREENX]): 등급 08은 포괄 등급 '프리미엄관',
+    종류는 movkndDsplNm에만 드러난다."""
+    assert classify("08", "프리미엄관", "SCREENX 2D") == ("SCREENX", False)
+    # 같은 '프리미엄관'이라도 포맷이 다르면 다른 종류로 (등급 코드로 묶어 버리지 않음)
+    assert classify("08", "프리미엄관", "IMAX 2D")[0] == "IMAX"
+    assert classify("08", "프리미엄관", "4DX 2D")[0] == "4DX"
+    assert classify("08", "프리미엄관", "2D")[0] == "OTHER"  # 알 수 없는 프리미엄관 → 일반으로 단정하지 않음
 
 
 def test_classify_response_ok_and_error():

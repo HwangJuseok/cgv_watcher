@@ -95,12 +95,21 @@ curl -s -X POST localhost:8000/api/v1/catalog/theaters -H "authorization: Bearer
 
 ### 상영관 종류 분류
 
-`sascnsGradCd` → 관리자가 확정한 매핑 → `sascnsGradNm` 값 → `movkndDsplNm` 값 순으로 봅니다. 지금까지 실제 응답으로 확인한 값은 `05 / TEMPUR CINEMA / 2D` 하나뿐입니다. IMAX·ScreenX·4DX 회차의 실제 필드 값은 아직 확인하지 못했으므로, 처음 보는 등급 코드가 나오면 관리자에게 "자동 분류 결과"를 알리고 확정을 요청합니다.
+관리자가 확정한 (`sascnsGradCd`, `movkndDsplNm`) 매핑 → `movkndDsplNm` 값 → `sascnsGradNm` 값 순으로 봅니다.
+
+실제 응답으로 확인한 값(2026-12-05):
+
+| 극장 | sascnsGradCd | sascnsGradNm | movkndDsplNm | 상영관명 | 분류 |
+|---|---|---|---|---|---|
+| 씨네드쉐프 용산(P013) | 05 | TEMPUR CINEMA | 2D | 템퍼 시네마 A/B | TEMPUR |
+| CGV 영등포타임스퀘어(0059) | 08 | 프리미엄관 | SCREENX 2D | 6관[SCREENX] (리클라이너,Laser) | SCREENX |
+
+등급 08 "프리미엄관"은 여러 특별관을 묶는 포괄 등급으로 보여서, 등급 코드만으로는 종류를 정하지 않습니다. IMAX·4DX 회차의 실제 값은 아직 확인하지 못했습니다. 처음 보는 (등급, 포맷) 조합이 나오면 관리자에게 자동 분류 결과를 알리고 확정을 요청합니다.
 
 ```bash
 curl -s localhost:8000/api/v1/admin/screen-grades -H "authorization: Bearer $TOKEN"
-curl -s -X PUT localhost:8000/api/v1/admin/screen-grades/03 -H "authorization: Bearer $TOKEN" \
-  -H 'content-type: application/json' -d '{"screen_type":"IMAX"}'
+curl -s -X PUT localhost:8000/api/v1/admin/screen-grades -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"grade_cd":"08","movknd":"SCREENX 2D","screen_type":"SCREENX"}'
 ```
 
 ## API 요약 (`/api/v1`, 전부 `Authorization: Bearer <토큰>` 필요)
@@ -112,7 +121,7 @@ curl -s -X PUT localhost:8000/api/v1/admin/screen-grades/03 -H "authorization: B
 | 규칙 | `GET/POST /rules`, `GET/PATCH/DELETE /rules/{id}` (`PATCH {"status":"paused"}`로 일시 중지) |
 | 채널 | `GET/POST /channels`, `PATCH /channels/{id}`(on/off), `DELETE /channels/{id}`, `GET /channels/webpush/vapid-public-key` |
 | 알림 | `GET /notifications`(이력, 채널별 발송 상태), `POST /notifications/test` |
-| 관리자 | `GET /admin/stats`(요청 수·오류율·차단·감지 지연), `GET /admin/screen-grades`, `PUT /admin/screen-grades/{cd}` |
+| 관리자 | `GET /admin/stats`(요청 수·오류율·차단·감지 지연), `GET /admin/screen-grades`, `PUT /admin/screen-grades` |
 
 자세한 스키마는 api 실행 후 `/docs`.
 
@@ -138,6 +147,6 @@ curl -s -X PUT localhost:8000/api/v1/admin/screen-grades/03 -H "authorization: B
 ## 알려진 한계 (확인하지 못한 것)
 
 - 예매 딥링크: 기존 링크 `m.cgv.co.kr/Schedule/?tc=…&d=…`는 cgv.co.kr 메인으로 리다이렉트됩니다(2026-12-05 확인). 극장·날짜까지 바로 여는 새 링크 형식은 확인하지 못해 기본값을 메인 페이지로 두었습니다.
-- IMAX·ScreenX·4DX의 실제 `sascnsGradCd/Nm` 값.
+- IMAX·4DX의 실제 `sascnsGradCd/Nm`·`movkndDsplNm` 값 (ScreenX는 확인됨).
 - 새 영화 자동 발견: 영화 목록 요청을 쓰지 않으므로 "새로 등록되는 특별관 영화 전부" 규칙은 카탈로그에 새로 추가된 영화를 대상으로 합니다. 새 영화 알림도 카탈로그에 있는 영화의 특별관 회차가 처음 확인될 때 나갑니다.
 - APNs·웹 푸시는 코드와 단위 테스트만 있고 실제 발송은 3단계·2단계에서 확인합니다.

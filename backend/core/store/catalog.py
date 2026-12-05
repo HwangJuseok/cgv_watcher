@@ -155,29 +155,30 @@ def list_screens(conn, theater_code: str) -> list[dict]:
 
 # ── 상영관 등급 매핑 ──
 
-def confirmed_grade_map(conn) -> dict[str, str]:
-    return {r["grade_cd"]: r["screen_type"] for r in rows(conn.execute("SELECT grade_cd, screen_type FROM screen_grades WHERE confirmed = 1"))}
+def confirmed_grade_map(conn) -> dict[tuple[str, str], str]:
+    return {(r["grade_cd"], r["movknd"]): r["screen_type"] for r in rows(conn.execute(
+        "SELECT grade_cd, movknd, screen_type FROM screen_grades WHERE confirmed = 1"))}
 
 
 def observe_grade(conn, grade_cd: str | None, grade_nm: str | None, movknd: str | None, auto_type: str, now: datetime) -> bool:
-    """처음 보는 등급 코드면 기록하고 True."""
+    """처음 보는 (등급 코드, 상영 포맷) 조합이면 기록하고 True."""
     if not grade_cd:
         return False
     cur = conn.execute(
-        "INSERT INTO screen_grades (grade_cd, grade_nm, screen_type, confirmed, sample_movknd, first_seen_at, updated_at) "
-        "VALUES (?, ?, ?, 0, ?, ?, ?) ON CONFLICT (grade_cd) DO NOTHING",
-        (grade_cd, grade_nm, auto_type, movknd, to_iso(now), to_iso(now)),
+        "INSERT INTO screen_grades (grade_cd, movknd, grade_nm, screen_type, confirmed, first_seen_at, updated_at) "
+        "VALUES (?, ?, ?, ?, 0, ?, ?) ON CONFLICT (grade_cd, movknd) DO NOTHING",
+        (grade_cd, movknd or "", grade_nm, auto_type, to_iso(now), to_iso(now)),
     )
     return cur.rowcount == 1
 
 
 def list_grades(conn) -> list[dict]:
-    return rows(conn.execute("SELECT * FROM screen_grades ORDER BY grade_cd"))
+    return rows(conn.execute("SELECT * FROM screen_grades ORDER BY grade_cd, movknd"))
 
 
-def confirm_grade(conn, grade_cd: str, screen_type: str, now: datetime) -> bool:
+def confirm_grade(conn, grade_cd: str, movknd: str, screen_type: str, now: datetime) -> bool:
     cur = conn.execute(
-        "UPDATE screen_grades SET screen_type = ?, confirmed = 1, updated_at = ? WHERE grade_cd = ?",
-        (screen_type, to_iso(now), grade_cd),
+        "UPDATE screen_grades SET screen_type = ?, confirmed = 1, updated_at = ? WHERE grade_cd = ? AND movknd = ?",
+        (screen_type, to_iso(now), grade_cd, movknd),
     )
     return cur.rowcount == 1

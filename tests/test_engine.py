@@ -147,7 +147,7 @@ async def test_new_grade_alert_and_new_movie_event(conn, settings, clock, fake_c
     fake_cgv.queue(KEY, ok(odyssey_payload(**IMAX)))
     eng = Engine(conn, settings, fake_cgv, alerter, clock=clock)
     await run_until_polled(eng, clock)
-    assert any(k == "grade:03" for k, _ in alerter.sent)
+    assert any(k == "grade:03:IMAX 2D" for k, _ in alerter.sent)
     assert ev_store.find_event(conn, "newmovie:30001323")
 
     def kinds(uid):

@@ -106,7 +106,7 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (theater_code, screen_no)
     );
 
-    -- 상영관 등급(sascnsGradCd) → 상영관 종류 매핑. confirmed=1이면 관리자가 확인한 매핑.
+    -- 상영관 등급(sascnsGradCd) → 상영관 종류 매핑. confirmed=1이면 관리자가 확인한 매핑. (v2에서 키 변경)
     CREATE TABLE screen_grades (
         grade_cd TEXT PRIMARY KEY,
         grade_nm TEXT,
@@ -256,6 +256,21 @@ MIGRATIONS: list[str] = [
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL,
         updated_at TEXT NOT NULL
+    );
+    """,
+    # v2: 상영관 분류 매핑의 키를 등급 코드 단독 → (등급 코드, 상영 포맷 표시명) 쌍으로.
+    # 실제 응답에서 등급 08 "프리미엄관"이 ScreenX 등 여러 특별관을 묶는 포괄 등급으로 확인됐기 때문.
+    """
+    DROP TABLE screen_grades;
+    CREATE TABLE screen_grades (
+        grade_cd TEXT NOT NULL,
+        movknd TEXT NOT NULL,
+        grade_nm TEXT,
+        screen_type TEXT NOT NULL,
+        confirmed INTEGER NOT NULL DEFAULT 0,
+        first_seen_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (grade_cd, movknd)
     );
     """,
 ]
