@@ -30,6 +30,9 @@ class Showtime:
     grade_cd: str | None
     grade_nm: str | None
     movknd: str | None
+    tc_grade_cd: str | None = None  # tcscnsGradCd: 상영관 기술 등급 (01 일반, 02 4DX, 03 아이맥스 …)
+    tc_grade_nm: str | None = None
+    movknd_cd: str | None = None  # 기록용. 판정에는 쓰지 않음(screens.py 참고)
 
     @property
     def key(self) -> tuple[str, str]:
@@ -94,6 +97,9 @@ def parse_search_sch_by_mov(payload: dict, *, movie_no: str, scn_date: str) -> P
             grade_cd=item.get("sascnsGradCd"),
             grade_nm=item.get("sascnsGradNm"),
             movknd=item.get("movkndDsplNm"),
+            tc_grade_cd=item.get("tcscnsGradCd"),
+            tc_grade_nm=item.get("tcscnsGradNm"),
+            movknd_cd=item.get("movkndCd"),
         )
         out.showtimes.append(st)
         out.site_nos[st.site_no] = st.site_name

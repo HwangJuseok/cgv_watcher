@@ -5,7 +5,7 @@ from backend.core.cgv.client import Outcome, build_url, classify_response
 from backend.core.cgv.parser import ParseError, parse_search_sch_by_mov
 from backend.core.screens import classify
 
-from .conftest import EMPTY, ODYSSEY, load_fixture, odyssey_payload
+from .conftest import DUNE_SCH, EMPTY, ODYSSEY, load_fixture, odyssey_payload
 
 
 def test_parse_odyssey_fixture():
@@ -40,30 +40,65 @@ def test_parse_rejects_error_status():
 
 def test_fixture_classified_as_tempur_not_imax():
     p = parse_search_sch_by_mov(load_fixture(ODYSSEY), movie_no="30001323", scn_date="20261206")
-    assert {classify(s.grade_cd, s.grade_nm, s.movknd)[0] for s in p.showtimes} == {"TEMPUR"}
+    assert {classify(s.tc_grade_cd, s.grade_cd, s.movknd) for s in p.showtimes} == {"TEMPUR"}
 
 
-def test_classification_uses_fields_not_whole_text():
-    # 예전 크롤러는 응답 전체에서 "2D"를 찾아 거의 항상 참이었다. 이제는 회차 필드만 본다.
-    assert classify("05", "TEMPUR CINEMA", "2D")[0] == "TEMPUR"
-    assert classify("01", "일반", "2D")[0] == "STANDARD"
-    assert classify(None, "IMAX LASER", "IMAX 2D")[0] == "IMAX"
-    assert classify("01", "일반", "4DX 2D")[0] == "4DX"
-    assert classify("99", "SCREENX", "2D")[0] == "SCREENX"
-    assert classify("77", "무언가 새 등급", "2D")[0] == "OTHER"
-    # 관리자가 확정한 (등급 코드, 포맷) 매핑이 이름보다 우선. 같은 등급이라도 포맷이 다르면 적용되지 않음
-    assert classify("77", "무언가 새 등급", "2D", {("77", "2D"): "IMAX"}) == ("IMAX", True)
-    assert classify("77", "무언가 새 등급", "3D", {("77", "2D"): "IMAX"}) == ("OTHER", False)
+def test_real_imax_4dx_rows_from_dune_fixture():
+    """실제 응답(용산아이파크몰 0013, 듄-파트 3, 12/16): IMAX관·4DX관·일반관이 섞여 있다."""
+    p = parse_search_sch_by_mov(load_fixture(DUNE_SCH), movie_no="30001790", scn_date="20261216")
+    by_screen = {s.screen_name: (s.tc_grade_cd, s.grade_cd, s.movknd, classify(s.tc_grade_cd, s.grade_cd, s.movknd))
+                 for s in p.showtimes}
+    assert by_screen["IMAX관"] == ("03", "01", "IMAX LASER 2D", "IMAX")
+    assert by_screen["4DX관"] == ("02", "01", "4DX 2D", "4DX")
+    assert by_screen["12관[Business] (Laser)"] == ("01", "01", "2D", "STANDARD")
+    assert p.site_nos == {"0013": "CGV 용산아이파크몰"}  # 이 영화는 요청 극장 회차로 온다
 
 
-def test_classification_real_screenx_premium_grade():
-    """2026-12-05 시험 운영 실제 응답(영등포타임스퀘어 6관[SCREENX]): 등급 08은 포괄 등급 '프리미엄관',
-    종류는 movkndDsplNm에만 드러난다."""
-    assert classify("08", "프리미엄관", "SCREENX 2D") == ("SCREENX", False)
-    # 같은 '프리미엄관'이라도 포맷이 다르면 다른 종류로 (등급 코드로 묶어 버리지 않음)
-    assert classify("08", "프리미엄관", "IMAX 2D")[0] == "IMAX"
-    assert classify("08", "프리미엄관", "4DX 2D")[0] == "4DX"
-    assert classify("08", "프리미엄관", "2D")[0] == "OTHER"  # 알 수 없는 프리미엄관 → 일반으로 단정하지 않음
+# 판정 규칙 표: (tcscnsGradCd, sascnsGradCd, movkndDsplNm) → 종류
+CLASSIFY_TABLE = [
+    # 실제 응답에서 본 조합
+    ("03", "01", "IMAX LASER 2D", "IMAX"),
+    ("02", "01", "4DX 2D", "4DX"),
+    ("01", "01", "2D", "STANDARD"),
+    ("01", "05", "2D", "TEMPUR"),
+    (None, "08", "SCREENX 2D", "SCREENX"),  # 0059 6관[SCREENX]: 등급 08 '프리미엄관' + 포맷 SCREENX
+    # 포괄 등급 08 '프리미엄관'일 때는 포맷 표시명으로 나눈다 (미검증 조합)
+    ("01", "08", "IMAX 2D", "IMAX"),
+    ("01", "08", "4DX 2D", "4DX"),
+    ("01", "08", "ULTRA 4DX 2D", "4DX"),
+    ("01", "08", "SCREENX LED 2D", "SCREENX"),
+    ("01", "08", "DOLBY ATMOS 2D", "DOLBY"),
+    ("01", "08", "2D", "PREMIUM"),  # 포맷이 일반이면 판매 등급(PREMIUM)
+    # 기술 등급 코드가 포맷 이름보다 우선
+    ("04", "08", "2D", "SCREENX"),
+    ("03", "01", "2D", "IMAX"),
+    # 판매 등급(프리미엄관) 코드표 (미검증: 프론트 정의만 확인)
+    ("01", "03", "2D", "GOLD_CLASS"),
+    ("01", "24", "2D", "SUITE"),
+    # 알 수 없는 조합은 일반으로 단정하지 않는다
+    ("99", "01", "2D", "OTHER"),
+    ("01", "77", "2D", "OTHER"),
+    ("01", "01", "무언가 새 포맷", "OTHER"),
+]
+
+
+@pytest.mark.parametrize("tc,grade,movknd,expected", CLASSIFY_TABLE)
+def test_classification_table(tc, grade, movknd, expected):
+    assert classify(tc, grade, movknd) == expected
+
+
+def test_classification_ignores_movkndcd_numbers_and_titles():
+    # movkndCd 08은 실제 응답에서 '4DX 2D'였고, CGV 영화 필터 코드 08은 SCREENX다 → 숫자 코드는 쓰지 않는다
+    assert classify("02", "01", "4DX 2D") == "4DX"
+    # 영화 제목 등 다른 필드에 IMAX가 들어 있어도 회차 필드가 일반이면 일반
+    assert classify("01", "01", "2D") == "STANDARD"
+
+
+def test_every_screen_type_has_verification_note():
+    from backend.core.screens import SCREEN_TYPES, VERIFICATION
+    assert set(VERIFICATION) == set(SCREEN_TYPES)
+    assert VERIFICATION["IMAX"][0] and VERIFICATION["4DX"][0] and VERIFICATION["SCREENX"][0]
+    assert not VERIFICATION["DOLBY"][0]
 
 
 def test_classify_response_ok_and_error():
@@ -93,5 +128,6 @@ def test_url_identical_to_legacy_crawler():
 
 
 def test_override_helper_builds_imax_payload():
-    p = parse_search_sch_by_mov(odyssey_payload(sascnsGradCd="03", sascnsGradNm="IMAX"), movie_no="30001323", scn_date="20261206")
-    assert {classify(s.grade_cd, s.grade_nm, s.movknd)[0] for s in p.showtimes} == {"IMAX"}
+    p = parse_search_sch_by_mov(odyssey_payload(tcscnsGradCd="03", movkndDsplNm="IMAX LASER 2D", sascnsGradCd="01"),
+                                movie_no="30001323", scn_date="20261206")
+    assert {classify(s.tc_grade_cd, s.grade_cd, s.movknd) for s in p.showtimes} == {"IMAX"}
