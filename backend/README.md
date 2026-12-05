@@ -118,7 +118,7 @@ CGV 극장 목록에서 `0013 용산아이파크몰`과 `P013 씨네드쉐프 �
 | `ADMIN_TELEGRAM_IDS` | — | 관리자 텔레그램 ID, 쉼표 구분. 차단·오류 경고를 받고 `/api/v1/admin/*`을 쓸 수 있음 |
 | `DB_PATH` | `data/cgv_watcher.db` | 세 프로세스가 같은 값을 써야 함 |
 | `CGV_REQUEST_MIN_INTERVAL_SEC` | 3 | 전체 요청 사이 최소 간격. 1.5 미만은 설정 거부 |
-| `CGV_MAX_REQUESTS_PER_HOUR` | 240 | 전체 요청 수 상한(최근 1시간). 재시작해도 DB 기록으로 이어서 계산 |
+| `CGV_MAX_REQUESTS_PER_HOUR` | 120 | 전체 요청 수 상한(최근 1시간, 목록 요청 포함). 재시작해도 DB 기록으로 이어서 계산. 수요가 넘치면 우선순위 가중치 × 늦어진 정도 순으로 조회(hot 먼저, 나머지도 굶지 않음) |
 | `CGV_INTERVAL_{HOT,WARM,COLD,FAR}_SEC` | 60/180/600/1800 | 우선순위별 조회 주기 |
 | `WATCH_HORIZON_DAYS` | 21 | "오늘 이후 전부"·주말·요일 조건이 내다보는 일수 |
 | `CGV_BLOCK_BACKOFF_BASE_SEC` | 1800 | 차단 감지 시 첫 대기. 다시 차단되면 2배씩, 최대 6시간 |

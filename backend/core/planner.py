@@ -149,3 +149,31 @@ def interval_for(priority: str, unchanged_streak: int, settings) -> int:
     }[priority]
     factor = min(2.0, 1.0 + unchanged_streak / 20.0)
     return int(min(settings.interval_max_sec, base * factor))
+
+
+# 요청 수요가 시간당 상한을 넘을 때 무엇을 먼저 볼지: 시작 시각 공정 큐(SFQ, 가상 시계).
+# 대상마다 가상 종료 시각을 두고, 조회할 때마다 1/가중치만큼 늘린다. 마감이 지난 대상 중 시작 태그
+# max(현재 가상 시각, 그 대상의 종료 시각)가 가장 작은 것을 고른다. 모두 밀려 있으면 각 대상이 가중치
+# 비율만큼 용량을 나눠 받는다(hot 16 : warm 6 : cold 2 : far 1). 수요가 상한 이하면 마감 순서와 같다.
+PRIORITY_WEIGHT = {"hot": 16.0, "warm": 6.0, "cold": 2.0, "far": 1.0}
+
+
+class FairQueue:
+    def __init__(self):
+        self.vtime = 0.0
+        self.finish: dict = {}
+
+    def pick(self, due: list[dict], key_fn) -> dict | None:
+        if not due:
+            return None
+        best = min(due, key=lambda t: (max(self.vtime, self.finish.get(key_fn(t), 0.0)), t["next_due_at"]))
+        k = key_fn(best)
+        start = max(self.vtime, self.finish.get(k, 0.0))
+        self.vtime = start
+        self.finish[k] = start + 1.0 / PRIORITY_WEIGHT.get(best["priority"], 1.0)
+        return best
+
+    def forget(self, keep: set) -> None:
+        """조회 대상에서 빠진 키 정리."""
+        for k in [k for k in self.finish if k not in keep]:
+            del self.finish[k]

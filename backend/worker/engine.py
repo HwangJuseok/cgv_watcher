@@ -39,6 +39,7 @@ class Engine:
         self._last_plan_at: datetime | None = None
         self.error_streak = 0
         self._req_ts: datetime | None = None
+        self._fair = planner.FairQueue()  # 수요가 상한을 넘을 때 우선순위 가중 공정 분배
         if limiter is None:
             now = clock()
             hist = [t.timestamp() for t in crawl.request_timestamps_since(conn, now - timedelta(hours=1))]
@@ -155,6 +156,7 @@ class Engine:
             until = self.blocked_until(now)
             if until:
                 crawl.postpone_all(self.conn, until)
+        self._fair.forget(set(targets))
         self._rules_sig = sig
         self._last_plan_at = now
         if added or removed:
@@ -179,8 +181,9 @@ class Engine:
         now = self.clock()
         if self.blocked_until(now):
             return None
-        t = crawl.next_due(self.conn)
-        if not t or from_iso(t["next_due_at"]) > now:
+        t = self._fair.pick(crawl.due_targets(self.conn, now),
+                            lambda r: (r["movie_no"], r["theater_code"], r["scn_date"]))
+        if not t:
             return None
         if self.limiter.wait_time(now.timestamp()) > 0:
             return None

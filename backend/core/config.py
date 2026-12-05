@@ -54,7 +54,7 @@ class Settings:
     cgv_impersonate: str = "chrome110"
     request_timeout_sec: float = 10.0
     request_min_interval_sec: float = 3.0  # 전체 요청 사이 최소 간격
-    max_requests_per_hour: int = 240  # 전체 요청 속도 상한 (슬라이딩 1시간)
+    max_requests_per_hour: int = 120  # 전체 요청 속도 상한 (슬라이딩 1시간, 목록 요청 포함)
     interval_hot_sec: int = 60  # 오픈 임박 조합
     interval_warm_sec: int = 180
     interval_cold_sec: int = 600
@@ -132,7 +132,7 @@ def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
         cgv_impersonate=_env(env, "CGV_IMPERSONATE", "chrome110"),
         request_timeout_sec=_float(env, "CGV_REQUEST_TIMEOUT_SEC", 10.0),
         request_min_interval_sec=min_interval,
-        max_requests_per_hour=_int(env, "CGV_MAX_REQUESTS_PER_HOUR", 240),
+        max_requests_per_hour=_int(env, "CGV_MAX_REQUESTS_PER_HOUR", 120),
         interval_hot_sec=_int(env, "CGV_INTERVAL_HOT_SEC", 60),
         interval_warm_sec=_int(env, "CGV_INTERVAL_WARM_SEC", 180),
         interval_cold_sec=_int(env, "CGV_INTERVAL_COLD_SEC", 600),

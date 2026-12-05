@@ -31,11 +31,13 @@ def delete_target(conn, key: TargetKey) -> None:
 
 
 def next_due(conn) -> dict | None:
-    """가장 급한 대상. 마감 시각이 같으면 우선순위(hot→far) 순."""
-    return row(conn.execute(
-        "SELECT * FROM crawl_targets ORDER BY next_due_at, "
-        "CASE priority WHEN 'hot' THEN 0 WHEN 'warm' THEN 1 WHEN 'cold' THEN 2 ELSE 3 END LIMIT 1"
-    ))
+    """마감 시각이 가장 이른 대상 (다음 조회까지 기다릴 시간 계산용)."""
+    return row(conn.execute("SELECT * FROM crawl_targets ORDER BY next_due_at LIMIT 1"))
+
+
+def due_targets(conn, now: datetime) -> list[dict]:
+    """지금 조회할 수 있는(마감이 지난) 대상 전부. 무엇을 먼저 볼지는 planner.pick_next가 정한다."""
+    return rows(conn.execute("SELECT * FROM crawl_targets WHERE next_due_at <= ?", (to_iso(now),)))
 
 
 def record_poll(conn, key: TargetKey, now: datetime, *, ok: bool, changed: bool, next_due_at: datetime,

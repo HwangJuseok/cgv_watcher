@@ -253,3 +253,32 @@ async def test_replan_keeps_error_backoff(conn, settings, clock, fake_cgv, alert
     assert crawl.get_target(conn, key)["next_due_at"] == due_after_error
     t = crawl.get_target(conn, key)
     assert (from_iso(t["next_due_at"]) - from_iso(t["last_polled_at"])).total_seconds() == t["interval_sec"] * 2
+
+
+def test_overload_scheduling_prefers_hot_without_starving_others():
+    """수요가 상한을 넘을 때(6시간, 시간당 120건): hot이 훨씬 자주 조회되지만 far도 굶지 않는다."""
+    from datetime import datetime, timezone
+
+    from backend.core.timeutil import to_iso
+    t0 = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
+    intervals = {"hot": 60, "warm": 180, "cold": 600, "far": 1800}
+    targets = [{"key": f"{p}{i}", "priority": p, "interval_sec": intervals[p], "next_due_at": to_iso(t0)}
+               for p, n in (("hot", 6), ("cold", 49), ("far", 8)) for i in range(n)]
+    polls = {t["key"]: [] for t in targets}
+    fq = planner.FairQueue()
+    for step in range(6 * 120):  # 30초마다 1건 = 시간당 120건
+        now = t0 + timedelta(seconds=30 * step)
+        due = [t for t in targets if t["next_due_at"] <= to_iso(now)]
+        t = fq.pick(due, lambda x: x["key"])
+        if t:
+            polls[t["key"]].append(now)
+            t["next_due_at"] = to_iso(now + timedelta(seconds=t["interval_sec"]))
+    per = {p: [len(v) for k, v in polls.items() if k.startswith(p)] for p in intervals if p != "warm"}
+    assert min(per["hot"]) >= 6 * max(per["cold"])  # hot이 훨씬 자주 (가중치 16:2)
+    assert min(per["cold"]) >= 1 and min(per["far"]) >= 1  # 굶지 않음
+    assert sum(len(v) for v in polls.values()) <= 6 * 120
+
+
+def test_default_cap_is_120():
+    from backend.core.config import load_settings
+    assert load_settings({}, dotenv=False).max_requests_per_hour == 120
