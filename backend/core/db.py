@@ -273,6 +273,52 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (grade_cd, movknd)
     );
     """,
+    # v3: CGV 목록 기반 카탈로그 + 코드 기반 상영관 분류 + 조회 대상 단위 '응답 극장 불일치' 표시
+    """
+    CREATE TABLE regions (
+        code TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL,
+        last_synced_at TEXT NOT NULL
+    );
+    ALTER TABLE theaters ADD COLUMN region_cd TEXT;
+    -- source: cgv(CGV 극장 목록에서 동기화) / legacy(이관됐지만 목록과 대조 필요)
+    ALTER TABLE theaters ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';
+    ALTER TABLE theaters ADD COLUMN needs_review INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE theaters ADD COLUMN last_synced_at TEXT;
+    -- special_types: CGV 특별관별 영화 목록에서 확인된 상영관 종류 JSON 배열
+    ALTER TABLE movies ADD COLUMN special_types TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE movies ADD COLUMN booking_rate REAL;
+    ALTER TABLE movies ADD COLUMN needs_review INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE movies ADD COLUMN last_synced_at TEXT;
+    -- 요청한 극장과 다른 극장의 회차만 돌아온 조회 대상: "응답 극장 코드 이름" (일치하면 NULL)
+    ALTER TABLE crawl_targets ADD COLUMN site_mismatch TEXT;
+    ALTER TABLE schedule_snapshots ADD COLUMN tc_grade_cd TEXT;
+    ALTER TABLE schedule_snapshots ADD COLUMN tc_grade_nm TEXT;
+    ALTER TABLE schedule_snapshots ADD COLUMN movknd_cd TEXT;
+    ALTER TABLE crawl_metrics ADD COLUMN endpoint TEXT NOT NULL DEFAULT 'searchSchByMov';
+    -- 관측된 상영관 등급 조합(분류 결과 기록·확인용). 매핑의 근거는 core/screens.py의 코드표
+    DROP TABLE screen_grades;
+    CREATE TABLE screen_grades (
+        tc_grade_cd TEXT NOT NULL,
+        grade_cd TEXT NOT NULL,
+        movknd TEXT NOT NULL,
+        tc_grade_nm TEXT,
+        grade_nm TEXT,
+        screen_type TEXT NOT NULL,
+        sample_screen TEXT,
+        first_seen_at TEXT NOT NULL,
+        PRIMARY KEY (tc_grade_cd, grade_cd, movknd)
+    );
+    -- 카탈로그 동기화 이력 (목록 요청별 결과)
+    CREATE TABLE catalog_syncs (
+        id INTEGER PRIMARY KEY,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        ok INTEGER NOT NULL DEFAULT 0,
+        detail TEXT NOT NULL DEFAULT '{}'
+    );
+    """,
 ]
 
 

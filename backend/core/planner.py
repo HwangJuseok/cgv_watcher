@@ -36,16 +36,39 @@ class Target:
         return (self.movie_no, self.theater_code, self.scn_date)
 
 
-def rule_movies(rule: Rule, movies: dict[str, dict]) -> list[str]:
-    """규칙이 보는 영화 목록. all_new는 규칙을 만든 뒤 카탈로그에 새로 들어온 활성 영화 전부."""
+def movie_usable(m: dict | None) -> bool:
+    return bool(m and m["active"] and not m.get("needs_review"))
+
+
+def theater_usable(t: dict | None) -> bool:
+    return bool(t and t["active"] and not t.get("needs_review"))
+
+
+def rule_movies(rule: Rule, movies: dict[str, dict], baseline_at: str | None = None) -> list[str]:
+    """규칙이 보는 영화 목록.
+
+    list    : 고른 영화 중 카탈로그에서 활성인 것
+    all_new : 규칙을 만든 뒤, 그리고 첫 카탈로그 동기화(기준선) 뒤에 새로 들어온 영화 중
+              CGV 특별관 목록에서 규칙이 고른 상영관 종류가 확인된 것
+              (기준선을 두지 않으면 첫 동기화 때 현재 상영작 전부가 '새 영화'가 되어 요청이 폭증한다)
+    """
     if rule.movie_mode == "list":
-        return [m for m in rule.movies if movies.get(m, {}).get("active", 0)]
+        return [m for m in rule.movies if movie_usable(movies.get(m))]
+    import json
+
     from .timeutil import from_iso
 
-    return [
-        no for no, m in movies.items()
-        if m["active"] and m["source"] != "legacy" and from_iso(m["created_at"]) >= rule.created_at
-    ]
+    base = from_iso(baseline_at) if baseline_at else None
+    out = []
+    for no, m in movies.items():
+        if not movie_usable(m) or m["source"] != "cgv":
+            continue
+        created = from_iso(m["created_at"])
+        if created < rule.created_at or (base and created <= base):
+            continue
+        if set(json.loads(m.get("special_types") or "[]")) & set(rule.screen_types):
+            out.append(no)
+    return out
 
 
 def rule_satisfied(rule: Rule, key: tuple[str, str, str], open_rows: list[dict]) -> bool:
@@ -59,16 +82,18 @@ def rule_satisfied(rule: Rule, key: tuple[str, str, str], open_rows: list[dict])
     return set(rule.screen_types) <= have
 
 
-def compute_targets(rules: list[Rule], movies: dict[str, dict], today: date, horizon_days: int,
-                    open_rows: list[dict]) -> dict[tuple[str, str, str], Target]:
+def compute_targets(rules: list[Rule], movies: dict[str, dict], theaters: dict[str, dict], today: date,
+                    horizon_days: int, open_rows: list[dict], baseline_at: str | None = None
+                    ) -> dict[tuple[str, str, str], Target]:
     targets: dict[tuple[str, str, str], Target] = {}
     keep_reasons: dict[tuple[str, str, str], bool] = {}
     for rule in rules:
         if rule.status != "active":
             continue
         dates = [ymd(d) for d in expand(rule.date_cond, today, horizon_days)]
-        for m in rule_movies(rule, movies):
-            for t in rule.theaters:
+        usable_theaters = [t for t in rule.theaters if theater_usable(theaters.get(t))]
+        for m in rule_movies(rule, movies, baseline_at):
+            for t in usable_theaters:
                 for d in dates:
                     key = (m, t, d)
                     need = rule.notify_mode == "every" or not rule_satisfied(rule, key, open_rows)

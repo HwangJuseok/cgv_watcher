@@ -72,6 +72,10 @@ async def main():
             if not settings.cgv_enabled:
                 await _sleep(stop, 30)
                 continue
+            if engine.catalog_due():
+                r = await engine.sync_catalog()
+                log.log(logging.INFO if r["ok"] else logging.WARNING, "카탈로그 동기화: %s",
+                        {k: v for k, v in r.items() if k != "requests"})
             engine.replan(utcnow())
             r = await engine.poll_once()
             if r:

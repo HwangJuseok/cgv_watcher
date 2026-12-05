@@ -1,0 +1,56 @@
+{
+ "statusCode": 0,
+ "statusMessage": "조회 되었습니다.",
+ "data": [
+  {
+   "coCd": "A420",
+   "movNo": "30001790",
+   "movNm": "듄-파트 3",
+   "i320Fnm": "30001790_320.jpg",
+   "scnBssTm": "150",
+   "cratgClsCd": "03",
+   "atktRate": "30.28",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001783",
+   "movNm": "임영웅│아임 히어로 더 스타디움 2",
+   "i320Fnm": "30001783_320.jpg",
+   "scnBssTm": "144",
+   "cratgClsCd": "04",
+   "atktRate": "3.51",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001992",
+   "movNm": "듄-파트 2 특별판",
+   "i320Fnm": "30001992_320.jpg",
+   "scnBssTm": "175",
+   "cratgClsCd": "03",
+   "atktRate": "2.4",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001297",
+   "movNm": "호프",
+   "i320Fnm": "30001297_320.jpg",
+   "scnBssTm": "156",
+   "cratgClsCd": "02",
+   "atktRate": "0.16",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001987",
+   "movNm": "클리프 부스의 더 뻔뻔한 모험",
+   "i320Fnm": "30001987_320.jpg",
+   "scnBssTm": "143",
+   "cratgClsCd": "01",
+   "atktRate": "0",
+   "mblUrl": null
+  }
+ ]
+}

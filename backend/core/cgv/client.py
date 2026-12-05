@@ -1,7 +1,10 @@
 """CGV 요청 클라이언트.
 
 CGV 접근 원칙:
-- 기존 크롤러가 이미 쓰던 요청(searchSchByMov) 한 종류만, 같은 파라미터·헤더로 보낸다.
+- 회차 감시: 기존 크롤러가 쓰던 searchSchByMov를 같은 파라미터·헤더로.
+- 카탈로그: 목록 요청(searchRegnList, searchAtktTopPostrList)만, 하루 1~2회 저빈도로 (worker/catalog_sync.py).
+  CGV 프론트 코드상 Turnstile 처리가 붙은 요청은 searchSchByMov·searchMovScnInfo 둘뿐이고,
+  목록 요청에는 붙어 있지 않다(2026-12-05 확인). searchMovScnInfo는 쓰지 않는다.
 - Turnstile 풀이, IP 교체, 헤드리스 브라우저 같은 우회는 하지 않는다.
 - 403/429/503, Cloudflare 챌린지 응답은 BLOCKED로 분류한다. 호출 측(worker)이 길게 백오프하고 관리자에게 알린다.
 """
@@ -12,7 +15,11 @@ import time
 from dataclasses import dataclass
 from enum import Enum
 
-SEARCH_SCH_BY_MOV_URL = "https://cgv.co.kr/api/v1/booking/searchSchByMov"
+BASE = "https://cgv.co.kr/api/v1/booking"
+SEARCH_SCH_BY_MOV_URL = f"{BASE}/searchSchByMov"
+# 카탈로그 목록 요청 (쿼리는 CGV 예매 페이지 프론트 코드의 파라미터 객체와 같다)
+REGION_LIST_URL = f"{BASE}/searchRegnList?coCd=A420"
+MOVIE_LIST_URL = f"{BASE}/searchAtktTopPostrList?coCd=A420&movNm=&div={{div}}&attrCd={{attr}}"
 # 기존 crawler.py와 동일한 고정 파라미터
 FIXED_PARAMS = {"coCd": "A420", "rtctlScopCd": "08"}
 HEADERS = {"Accept": "application/json", "Referer": "https://m.cgv.co.kr/"}
@@ -102,7 +109,17 @@ class CgvClient:
             self._session = None
 
     async def search_sch_by_mov(self, movie_no: str, site_no: str, scn_date: str) -> FetchResult:
-        url = build_url(movie_no, site_no, scn_date)
+        return await self.get_json(build_url(movie_no, site_no, scn_date))
+
+    async def region_list(self) -> FetchResult:
+        return await self.get_json(REGION_LIST_URL)
+
+    async def movie_list(self, div: str = "", attr: str = "") -> FetchResult:
+        if not (div.replace("_", "").isalnum() or div == "") or not (attr.isdigit() or attr == ""):
+            raise ValueError("허용되지 않는 필터 값")
+        return await self.get_json(MOVIE_LIST_URL.format(div=div, attr=attr))
+
+    async def get_json(self, url: str) -> FetchResult:
         t0 = time.monotonic()
         try:
             session = await self._get_session()

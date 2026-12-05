@@ -10,6 +10,7 @@ from datetime import datetime
 from .dates import expand, time_ok
 from .planner import rule_movies
 from .store import events as ev_store
+from .store import kv
 from .store import rules as rule_store
 from .store import users as user_store
 from .store.rules import Rule
@@ -18,11 +19,12 @@ from .timeutil import local_today, parse_ymd
 SCHEDULE_KINDS = ("opened", "new_showtime")
 
 
-def rule_matches_schedule_event(rule: Rule, event: dict, movies: dict, today, horizon_days: int) -> list[dict]:
+def rule_matches_schedule_event(rule: Rule, event: dict, movies: dict, today, horizon_days: int,
+                                baseline_at: str | None = None) -> list[dict]:
     """규칙 조건을 통과한 회차 목록. 안 맞으면 빈 목록."""
     if rule.status != "active":
         return []
-    if event["movie_no"] not in rule_movies(rule, movies):
+    if event["movie_no"] not in rule_movies(rule, movies, baseline_at):
         return []
     if event["theater_code"] not in rule.theaters or event["screen_type"] not in rule.screen_types:
         return []
@@ -45,10 +47,11 @@ def match_schedule_event(conn, event: dict, rules: list[Rule], movies: dict, set
                          only_rule: Rule | None = None, extra_detail: dict | None = None) -> int:
     """일정 이벤트를 규칙과 맞춰 알림을 만든다. 생성한 알림 수를 돌려준다."""
     today = local_today(now, settings.tz)
+    baseline_at = kv.get(conn, "catalog_baseline_at")
     per_user: dict[int, tuple[int, dict[tuple, dict]]] = {}
     group = (event["movie_no"], event["theater_code"], event["scn_date"], event["screen_type"])
     for rule in ([only_rule] if only_rule else rules):
-        shows = rule_matches_schedule_event(rule, event, movies, today, settings.horizon_days)
+        shows = rule_matches_schedule_event(rule, event, movies, today, settings.horizon_days, baseline_at)
         if not shows:
             continue
         # once: 이 조합에서 이미 알림을 받은 규칙이면 건너뛴다(opened를 시간대 조건 때문에 못 받은 경우엔 new_showtime으로 받음)

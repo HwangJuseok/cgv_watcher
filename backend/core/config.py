@@ -65,6 +65,9 @@ class Settings:
     block_backoff_max_sec: int = 6 * 3600
     error_streak_block_threshold: int = 5  # 연속 오류가 이만큼이면 차단 의심으로 보고 백오프
     target_error_alert_threshold: int = 5  # 한 조합이 연속 실패하면 관리자 경고
+    # 카탈로그 동기화(지역·극장·영화·특별관 목록): 하루 최대 2회, 한국 시간 "HH:MM"
+    catalog_sync_times: tuple[str, ...] = ("06:10",)
+    catalog_min_gap_hours: float = 6.0  # 재시작·실패 재시도를 포함해 동기화 시도 사이 최소 간격
 
     # ── 알림 ──
     batch_window_sec: float = 5.0  # 이 시간 안에 쌓인 알림은 한 메시지로 묶음
@@ -107,6 +110,13 @@ def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
             f"CGV_REQUEST_MIN_INTERVAL_SEC={min_interval}는 허용 최소값 "
             f"{MIN_ALLOWED_REQUEST_INTERVAL_SEC}초보다 작습니다."
         )
+    sync_times = tuple(x.strip() for x in (_env(env, "CATALOG_SYNC_TIMES", "06:10") or "").split(",") if x.strip())
+    if not 1 <= len(sync_times) <= 2:
+        raise ValueError("CATALOG_SYNC_TIMES는 하루 1~2개 시각이어야 합니다 (예: 06:10 또는 06:10,18:10)")
+    for t in sync_times:
+        hh, _, mm = t.partition(":")
+        if not (hh.isdigit() and mm.isdigit() and int(hh) < 24 and int(mm) < 60):
+            raise ValueError(f"CATALOG_SYNC_TIMES 형식 오류: {t}")
     token = _env(env, "TELEGRAM_BOT_TOKEN")
     if token and token.startswith("여기에"):
         token = None
@@ -131,6 +141,8 @@ def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
         block_backoff_max_sec=_int(env, "CGV_BLOCK_BACKOFF_MAX_SEC", 6 * 3600),
         error_streak_block_threshold=_int(env, "CGV_ERROR_STREAK_BLOCK_THRESHOLD", 5),
         target_error_alert_threshold=_int(env, "CGV_TARGET_ERROR_ALERT_THRESHOLD", 5),
+        catalog_sync_times=sync_times,
+        catalog_min_gap_hours=max(4.0, _float(env, "CATALOG_MIN_GAP_HOURS", 6.0)),
         batch_window_sec=_float(env, "NOTIFY_BATCH_WINDOW_SEC", 5.0),
         notify_max_attempts=_int(env, "NOTIFY_MAX_ATTEMPTS", 3),
         booking_url_template=_env(env, "BOOKING_URL_TEMPLATE", "https://cgv.co.kr/"),

@@ -19,7 +19,7 @@ def test_targets_are_deduplicated_across_rules(conn, settings):
     make_rule(conn, u1["id"], screen_types=["IMAX"], date_cond={"kind": "dates", "dates": ["20261206", "20261207"]})
     make_rule(conn, u2["id"], screen_types=["SCREENX"], theaters=["0013", "0059"], date_cond={"kind": "dates", "dates": ["20261206"]})
     from backend.core.store import catalog
-    targets = planner.compute_targets(rule_store.list_active(conn), catalog.movies_by_no(conn), TODAY, 21, [])
+    targets = planner.compute_targets(rule_store.list_active(conn), catalog.movies_by_no(conn), catalog.theaters_by_code(conn), TODAY, 21, [])
     assert sorted(targets) == [("30001323", "0013", "20261206"), ("30001323", "0013", "20261207"), ("30001323", "0059", "20261206")]
     assert targets[("30001323", "0013", "20261206")].screen_types == {"IMAX", "SCREENX"}
 
@@ -29,7 +29,7 @@ def test_past_dates_excluded(conn, settings):
     u = seed_user(conn)
     make_rule(conn, u["id"], date_cond={"kind": "dates", "dates": ["20261204", "20261205"]})
     from backend.core.store import catalog
-    targets = planner.compute_targets(rule_store.list_active(conn), catalog.movies_by_no(conn), TODAY, 21, [])
+    targets = planner.compute_targets(rule_store.list_active(conn), catalog.movies_by_no(conn), catalog.theaters_by_code(conn), TODAY, 21, [])
     assert sorted(targets) == [("30001323", "0013", "20261205")]
 
 
@@ -43,15 +43,16 @@ def test_fully_open_once_target_excluded_but_every_kept(conn, settings):
     r = make_rule(conn, u["id"], screen_types=["IMAX"])
     from backend.core.store import catalog
     movies = catalog.movies_by_no(conn)
-    assert planner.compute_targets([r], movies, TODAY, 21, [_open("IMAX")]) == {}
+    theaters = catalog.theaters_by_code(conn)
+    assert planner.compute_targets([r], movies, theaters, TODAY, 21, [_open("IMAX")]) == {}
     # 시간대 조건을 못 맞추면 아직 볼 이유가 있다
     r2 = make_rule(conn, u["id"], screen_types=["IMAX"], time_from="2000")
-    assert list(planner.compute_targets([r2], movies, TODAY, 21, [_open("IMAX", "1900")]))
+    assert list(planner.compute_targets([r2], movies, theaters, TODAY, 21, [_open("IMAX", "1900")]))
     # every 규칙은 새 회차를 봐야 하므로 남긴다
     r3 = make_rule(conn, u["id"], screen_types=["IMAX"], notify_mode="every")
-    assert list(planner.compute_targets([r3], movies, TODAY, 21, [_open("IMAX")]))
+    assert list(planner.compute_targets([r3], movies, theaters, TODAY, 21, [_open("IMAX")]))
     # 다른 종류만 열렸으면 남긴다
-    assert list(planner.compute_targets([r], movies, TODAY, 21, [_open("SCREENX")]))
+    assert list(planner.compute_targets([r], movies, theaters, TODAY, 21, [_open("SCREENX")]))
 
 
 def test_paused_rule_not_planned(conn, settings, clock):
@@ -60,20 +61,39 @@ def test_paused_rule_not_planned(conn, settings, clock):
     r = make_rule(conn, u["id"])
     rule_store.set_status(conn, r.id, "paused", clock())
     from backend.core.store import catalog
-    assert planner.compute_targets(rule_store.list_active(conn), catalog.movies_by_no(conn), TODAY, 21, []) == {}
+    assert planner.compute_targets(rule_store.list_active(conn), catalog.movies_by_no(conn), catalog.theaters_by_code(conn), TODAY, 21, []) == {}
 
 
-def test_all_new_mode_only_movies_added_after_rule(conn, settings, clock):
-    seed_catalog(conn)
+def test_all_new_mode_only_new_special_movies_after_baseline(conn, settings, clock):
+    """'새로 등록되는 특별관 영화 전부': 기준선(첫 동기화) 이후, 규칙 생성 이후 카탈로그에 들어왔고
+    CGV 특별관 목록에서 규칙이 고른 종류가 확인된 영화만 조회한다."""
+    from backend.core.cgv.catalog_parser import MovieItem
+    from backend.core.store import catalog, kv
+    seed_catalog(conn, special={"30001790": {"IMAX"}})  # 기준선 때 이미 있던 IMAX 영화(듄-파트 3)
     u = seed_user(conn)
     clock.advance(minutes=1)
-    r = make_rule(conn, u["id"], now=clock(), movie_mode="all_new", movies=[], date_cond={"kind": "all"})
-    from backend.core.store import catalog
-    assert planner.compute_targets([r], catalog.movies_by_no(conn), TODAY, 3, []) == {}
+    r = make_rule(conn, u["id"], now=clock(), movie_mode="all_new", movies=[], screen_types=["IMAX"], date_cond={"kind": "all"})
+    th = catalog.theaters_by_code(conn)
+    base = kv.get(conn, "catalog_baseline_at")
+    assert planner.compute_targets([r], catalog.movies_by_no(conn), th, TODAY, 3, [], base) == {}
+
     clock.advance(minutes=1)
-    catalog.add_movie(conn, "30009999", "새 영화", "manual", clock())
-    targets = planner.compute_targets([r], catalog.movies_by_no(conn), TODAY, 3, [])
+    items = [MovieItem("30009999", "새 IMAX 영화", None, 0), MovieItem("30008888", "새 일반 영화", None, 1)]
+    catalog.sync_movies(conn, items, {"30009999": {"IMAX"}}, clock())
+    targets = planner.compute_targets([r], catalog.movies_by_no(conn), th, TODAY, 3, [], base)
     assert {k[0] for k in targets} == {"30009999"} and len(targets) == 3
+
+
+def test_inactive_or_review_items_not_planned(conn, settings, clock):
+    from backend.core.store import catalog
+    seed_catalog(conn)
+    u = seed_user(conn)
+    r = make_rule(conn, u["id"], theaters=["0013", "0059"])
+    conn.execute("UPDATE theaters SET active = 0 WHERE code = '0059'")
+    targets = planner.compute_targets([r], catalog.movies_by_no(conn), catalog.theaters_by_code(conn), TODAY, 21, [])
+    assert {k[1] for k in targets} == {"0013"}
+    conn.execute("UPDATE movies SET active = 0 WHERE movie_no = '30001323'")
+    assert planner.compute_targets([r], catalog.movies_by_no(conn), catalog.theaters_by_code(conn), TODAY, 21, []) == {}
 
 
 def test_priority_levels():

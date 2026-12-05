@@ -68,9 +68,24 @@ class FakeCgv:
         self.calls: list[tuple[str, str, str]] = []
         self.responses: dict[tuple[str, str, str], list[FetchResult]] = {}
         self.default = FetchResult(Outcome.OK, 200, load_fixture(EMPTY), 50)
+        self.catalog: dict = {}  # 목록 요청 응답 덮어쓰기: "regions" 또는 (div, attr)
 
     def queue(self, key, *results):
         self.responses.setdefault(key, []).extend(results)
+
+    async def region_list(self):
+        self.calls.append(("searchRegnList",))
+        return self.catalog.get("regions") or ok(load_fixture(REGIONS))
+
+    async def movie_list(self, div="", attr=""):
+        self.calls.append(("searchAtktTopPostrList", div, attr))
+        if (div, attr) in self.catalog:
+            return self.catalog[(div, attr)]
+        if not div:
+            return ok(load_fixture(MOVIES_ALL))
+        if attr == "04":
+            return ok(load_fixture(MOVIES_IMAX))
+        return ok({"statusCode": 0, "statusMessage": "조회 되었습니다.", "data": []})
 
     async def search_sch_by_mov(self, movie_no, site_no, scn_date):
         key = (movie_no, site_no, scn_date)
@@ -90,10 +105,14 @@ def blocked() -> FetchResult:
 
 
 def odyssey_payload(**overrides) -> dict:
-    """fixture 응답을 바탕으로 필드를 바꾼 응답을 만든다(예: 상영관 등급을 IMAX로)."""
+    """fixture 응답을 바탕으로 필드를 바꾼 응답을 만든다.
+
+    원본 fixture는 0013 요청에 P013(씨네드쉐프 용산) 회차만 온 응답이라, 일반 감지 테스트에서는 기본으로
+    극장을 요청 극장(0013 CGV 용산아이파크몰)으로 바꾼다. 불일치 테스트는 load_fixture(ODYSSEY)를 그대로 쓴다.
+    """
     p = copy.deepcopy(load_fixture(ODYSSEY))
     for item in p["data"]:
-        item.update(overrides)
+        item.update({"siteNo": "0013", "siteNm": "CGV 용산아이파크몰", **overrides})
     return p
 
 
@@ -129,12 +148,25 @@ def seed_user(conn, tg="111", admin=False, now=KST_BASE, new_movie_alert=False):
     return user_store.get_user(conn, u["id"])
 
 
-def seed_catalog(conn, now=KST_BASE):
+REGIONS = "searchRegnList_20261205.json"
+MOVIES_ALL = "searchAtktTopPostrList_all_20261205.json"
+MOVIES_IMAX = "searchAtktTopPostrList_imax_20261205.json"
+DUNE_SCH = "searchSchByMov_dune3_0013_20261216_imax_4dx.json"
+
+
+def seed_catalog(conn, now=KST_BASE, special: dict | None = None):
+    """실제 CGV 목록 응답(fixture)으로 카탈로그 동기화를 끝낸 상태를 만든다(기준선 포함)."""
+    from backend.core.cgv.catalog_parser import parse_movies, parse_regions
+    from backend.core.store import kv
+    from backend.core.timeutil import to_iso
+    regions, theaters = parse_regions(load_fixture(REGIONS))
+    movies = parse_movies(load_fixture(MOVIES_ALL), require_min=True)
     with tx(conn):
-        catalog.add_movie(conn, "30001323", "오디세이", "manual", now)
-        catalog.add_movie(conn, "30001192", "스파이더맨", "manual", now)
-        catalog.add_theater(conn, "0013", "용산아이파크몰(미확인)", "서울", now)
-        catalog.add_theater(conn, "0059", "영등포", "서울", now)
+        catalog.upsert_regions(conn, regions, now)
+        catalog.sync_theaters(conn, theaters, {r.code: r.name for r in regions}, now)
+        catalog.sync_movies(conn, movies, special or {}, now)
+        catalog.record_sync(conn, now, now, True, {"seed": True})
+        kv.put(conn, "catalog_baseline_at", to_iso(now), now)
 
 
 def make_rule(conn, user_id, now=KST_BASE, **kw):

@@ -1,0 +1,996 @@
+{
+ "statusCode": 0,
+ "statusMessage": "조회 되었습니다.",
+ "data": [
+  {
+   "coCd": "A420",
+   "movNo": "30001943",
+   "movNm": "어벤져스-둠스데이",
+   "i320Fnm": "30001943_320.jpg",
+   "scnBssTm": "150",
+   "cratgClsCd": "03",
+   "atktRate": "41.77",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001790",
+   "movNm": "듄-파트 3",
+   "i320Fnm": "30001790_320.jpg",
+   "scnBssTm": "150",
+   "cratgClsCd": "03",
+   "atktRate": "30.28",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001948",
+   "movNm": "극장판 짱구는 못말려-기기괴괴! 나의 요괴 바캉스",
+   "i320Fnm": "30001948_320.jpg",
+   "scnBssTm": "101",
+   "cratgClsCd": "04",
+   "atktRate": "4.44",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001771",
+   "movNm": "아기상어 크리스마스 스페셜-산타 선발 대회",
+   "i320Fnm": "30001771_320.jpg",
+   "scnBssTm": "50",
+   "cratgClsCd": "04",
+   "atktRate": "4.39",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001783",
+   "movNm": "임영웅│아임 히어로 더 스타디움 2",
+   "i320Fnm": "30001783_320.jpg",
+   "scnBssTm": "144",
+   "cratgClsCd": "04",
+   "atktRate": "3.51",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001643",
+   "movNm": "폭설",
+   "i320Fnm": "30001643_320.jpg",
+   "scnBssTm": "89",
+   "cratgClsCd": "02",
+   "atktRate": "3.08",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001992",
+   "movNm": "듄-파트 2 특별판",
+   "i320Fnm": "30001992_320.jpg",
+   "scnBssTm": "175",
+   "cratgClsCd": "03",
+   "atktRate": "2.4",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001452",
+   "movNm": "헥스-마녀왕국",
+   "i320Fnm": "30001452_320.jpg",
+   "scnBssTm": "109",
+   "cratgClsCd": "04",
+   "atktRate": "1.91",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001367",
+   "movNm": "극장판 치이카와-인어 섬의 비밀",
+   "i320Fnm": "30001367_320.jpg",
+   "scnBssTm": "99",
+   "cratgClsCd": "04",
+   "atktRate": "1.23",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001787",
+   "movNm": "러브 와이파이 궁",
+   "i320Fnm": "30001787_320.jpg",
+   "scnBssTm": "109",
+   "cratgClsCd": "03",
+   "atktRate": "1.07",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001755",
+   "movNm": "BTS WORLD TOUR ‘ARIRANG’ IN JAKARTA- LIVE VIEWING",
+   "i320Fnm": "30001755_320.jpg",
+   "scnBssTm": "195",
+   "cratgClsCd": "03",
+   "atktRate": "0.45",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "78656",
+   "movNm": "극장판 진격의 거인-자유의 날개",
+   "i320Fnm": "78656_320.jpg",
+   "scnBssTm": "121",
+   "cratgClsCd": "02",
+   "atktRate": "0.45",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001811",
+   "movNm": "슬픈 열대",
+   "i320Fnm": "30001811_320.jpg",
+   "scnBssTm": "107",
+   "cratgClsCd": "01",
+   "atktRate": "0.37",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001551",
+   "movNm": "헝거게임 50번째 추첨의 날",
+   "i320Fnm": "30001551_320.jpg",
+   "scnBssTm": "158",
+   "cratgClsCd": "02",
+   "atktRate": "0.37",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001946",
+   "movNm": "마더 민-붉은 마녀",
+   "i320Fnm": "30001946_320.jpg",
+   "scnBssTm": "113",
+   "cratgClsCd": "01",
+   "atktRate": "0.32",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001940",
+   "movNm": "(라이브뷰잉)Project SEKAI COLORFUL LIVE 6th - Crossing - Live Viewing Kobe",
+   "i320Fnm": "30001940_320.jpg",
+   "scnBssTm": "150",
+   "cratgClsCd": "04",
+   "atktRate": "0.3",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "77390",
+   "movNm": "인사이드 르윈",
+   "i320Fnm": "77390_320.jpg",
+   "scnBssTm": "105",
+   "cratgClsCd": "02",
+   "atktRate": "0.22",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001322",
+   "movNm": "폴2-데드포인트",
+   "i320Fnm": "30001322_320.jpg",
+   "scnBssTm": "98",
+   "cratgClsCd": "02",
+   "atktRate": "0.22",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001810",
+   "movNm": "머지않아, 이별입니다",
+   "i320Fnm": "30001810_320.jpg",
+   "scnBssTm": "125",
+   "cratgClsCd": "03",
+   "atktRate": "0.21",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "87298",
+   "movNm": "블루 자이언트",
+   "i320Fnm": "87298_320.jpg",
+   "scnBssTm": "119",
+   "cratgClsCd": "03",
+   "atktRate": "0.17",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001297",
+   "movNm": "호프",
+   "i320Fnm": "30001297_320.jpg",
+   "scnBssTm": "156",
+   "cratgClsCd": "02",
+   "atktRate": "0.16",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001326",
+   "movNm": "명탐정 코난-하이웨이의 타천사",
+   "i320Fnm": "30001326_320.jpg",
+   "scnBssTm": "109",
+   "cratgClsCd": "03",
+   "atktRate": "0.14",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001576",
+   "movNm": "완벽한 초대",
+   "i320Fnm": "30001576_320.jpg",
+   "scnBssTm": "107",
+   "cratgClsCd": "01",
+   "atktRate": "0.14",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "79273",
+   "movNm": "라라랜드",
+   "i320Fnm": "79273_320.jpg",
+   "scnBssTm": "128",
+   "cratgClsCd": "03",
+   "atktRate": "0.13",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001802",
+   "movNm": "패러렐 테일즈-데칼로그",
+   "i320Fnm": "30001802_320.jpg",
+   "scnBssTm": "141",
+   "cratgClsCd": "02",
+   "atktRate": "0.13",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "89727",
+   "movNm": "미치광이 피에로",
+   "i320Fnm": "89727_320.jpg",
+   "scnBssTm": "111",
+   "cratgClsCd": "02",
+   "atktRate": "0.12",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "38622",
+   "movNm": "박쥐",
+   "i320Fnm": "38622_320.jpg",
+   "scnBssTm": "133",
+   "cratgClsCd": "01",
+   "atktRate": "0.12",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30000418",
+   "movNm": "지드래곤 인 시네마 [위버맨쉬]",
+   "i320Fnm": "30000418_320.jpg",
+   "scnBssTm": "105",
+   "cratgClsCd": "03",
+   "atktRate": "0.12",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001979",
+   "movNm": "Lacuna (라쿠나) EP 'anemoia' 음악감상회",
+   "i320Fnm": "30001979_320.jpg",
+   "scnBssTm": "60",
+   "cratgClsCd": "04",
+   "atktRate": "0.1",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001809",
+   "movNm": "베헤모스!",
+   "i320Fnm": "30001809_320.jpg",
+   "scnBssTm": "127",
+   "cratgClsCd": "02",
+   "atktRate": "0.09",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30000927",
+   "movNm": "왕과 사는 남자",
+   "i320Fnm": "30000927_320.jpg",
+   "scnBssTm": "117",
+   "cratgClsCd": "03",
+   "atktRate": "0.09",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001973",
+   "movNm": "크리스마스에 기적을 만날 확률",
+   "i320Fnm": "30001973_320.jpg",
+   "scnBssTm": "91",
+   "cratgClsCd": "03",
+   "atktRate": "0.09",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001951",
+   "movNm": "행잉록에서의 소풍-디렉터스 컷",
+   "i320Fnm": "30001951_320.jpg",
+   "scnBssTm": "108",
+   "cratgClsCd": "03",
+   "atktRate": "0.09",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001980",
+   "movNm": "2026-2027 &TEAM CONCERT TOUR 'Mark on You' Live Viewing",
+   "i320Fnm": "30001980_320.jpg",
+   "scnBssTm": "210",
+   "cratgClsCd": "04",
+   "atktRate": "0.08",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001569",
+   "movNm": "와일드 호스 나인",
+   "i320Fnm": "30001569_320.jpg",
+   "scnBssTm": "116",
+   "cratgClsCd": "02",
+   "atktRate": "0.08",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001847",
+   "movNm": "유 캔 씨 에브리씽",
+   "i320Fnm": "30001847_320.jpg",
+   "scnBssTm": "175",
+   "cratgClsCd": "02",
+   "atktRate": "0.08",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001956",
+   "movNm": "베를린 천사의 시",
+   "i320Fnm": "30001956_320.jpg",
+   "scnBssTm": "129",
+   "cratgClsCd": "03",
+   "atktRate": "0.07",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001615",
+   "movNm": "서울의 밤",
+   "i320Fnm": "30001615_320.jpg",
+   "scnBssTm": "72",
+   "cratgClsCd": "03",
+   "atktRate": "0.07",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "79485",
+   "movNm": "토니 에드만",
+   "i320Fnm": "79485_320.jpg",
+   "scnBssTm": "162",
+   "cratgClsCd": "01",
+   "atktRate": "0.07",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001766",
+   "movNm": "레이오버 호텔",
+   "i320Fnm": "30001766_320.jpg",
+   "scnBssTm": "102",
+   "cratgClsCd": "03",
+   "atktRate": "0.06",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001323",
+   "movNm": "오디세이",
+   "i320Fnm": "30001323_320.jpg",
+   "scnBssTm": "172",
+   "cratgClsCd": "02",
+   "atktRate": "0.05",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001751",
+   "movNm": "완벽한 집",
+   "i320Fnm": "30001751_320.jpg",
+   "scnBssTm": "95",
+   "cratgClsCd": "02",
+   "atktRate": "0.05",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001005",
+   "movNm": "명탐정 코난- 세기말의 마술사",
+   "i320Fnm": "30001005_320.jpg",
+   "scnBssTm": "100",
+   "cratgClsCd": "03",
+   "atktRate": "0.04",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001192",
+   "movNm": "스파이더맨-브랜드 뉴 데이",
+   "i320Fnm": "30001192_320.jpg",
+   "scnBssTm": "145",
+   "cratgClsCd": "03",
+   "atktRate": "0.04",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001974",
+   "movNm": "파더랜드",
+   "i320Fnm": "30001974_320.jpg",
+   "scnBssTm": "82",
+   "cratgClsCd": "02",
+   "atktRate": "0.04",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30000994",
+   "movNm": "프로젝트 헤일메리",
+   "i320Fnm": "30000994_320.jpg",
+   "scnBssTm": "156",
+   "cratgClsCd": "03",
+   "atktRate": "0.04",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "78471",
+   "movNm": "더 랍스터",
+   "i320Fnm": "78471_320.jpg",
+   "scnBssTm": "118",
+   "cratgClsCd": "01",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001975",
+   "movNm": "레이 건",
+   "i320Fnm": "30001975_320.jpg",
+   "scnBssTm": "120",
+   "cratgClsCd": "03",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001933",
+   "movNm": "마른 잎",
+   "i320Fnm": "30001933_320.jpg",
+   "scnBssTm": "186",
+   "cratgClsCd": "02",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001610",
+   "movNm": "명탐정 코난-30호 살인 사건",
+   "i320Fnm": "30001610_320.jpg",
+   "scnBssTm": "93",
+   "cratgClsCd": "03",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001517",
+   "movNm": "어벤져스-엔드게임 앙코르",
+   "i320Fnm": "30001517_320.jpg",
+   "scnBssTm": "183",
+   "cratgClsCd": "03",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30000974",
+   "movNm": "연지구 디 오리지널 4K",
+   "i320Fnm": "30000974_320.jpg",
+   "scnBssTm": "97",
+   "cratgClsCd": "02",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001944",
+   "movNm": "유레카",
+   "i320Fnm": "30001944_320.jpg",
+   "scnBssTm": "147",
+   "cratgClsCd": "02",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001614",
+   "movNm": "호루몽",
+   "i320Fnm": "30001614_320.jpg",
+   "scnBssTm": "100",
+   "cratgClsCd": "02",
+   "atktRate": "0.03",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001947",
+   "movNm": "내 인생을 망친 제인 오스틴",
+   "i320Fnm": "30001947_320.jpg",
+   "scnBssTm": "98",
+   "cratgClsCd": "02",
+   "atktRate": "0.02",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001788",
+   "movNm": "내일의 민재",
+   "i320Fnm": "30001788_320.jpg",
+   "scnBssTm": "99",
+   "cratgClsCd": "03",
+   "atktRate": "0.02",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001153",
+   "movNm": "미트 페어런츠 4",
+   "i320Fnm": "30001153_320.jpg",
+   "scnBssTm": "105",
+   "cratgClsCd": "03",
+   "atktRate": "0.02",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "84208",
+   "movNm": "블라인드",
+   "i320Fnm": "84208_320.jpg",
+   "scnBssTm": "103",
+   "cratgClsCd": "02",
+   "atktRate": "0.02",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001801",
+   "movNm": "청어",
+   "i320Fnm": "30001801_320.jpg",
+   "scnBssTm": "112",
+   "cratgClsCd": "02",
+   "atktRate": "0.02",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001964",
+   "movNm": "2026 스토리업 쇼츠 특별전 섹션 2. 새로운 문법-이야기를 다르게 말하다",
+   "i320Fnm": "30001964_320.jpg",
+   "scnBssTm": "93",
+   "cratgClsCd": "02",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001965",
+   "movNm": "2026 스토리업 쇼츠 특별전 섹션 3. 새로운 연결-다른 세계를 잇다",
+   "i320Fnm": "30001965_320.jpg",
+   "scnBssTm": "62",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001968",
+   "movNm": "FFF2026 필름게이트 단편선1",
+   "i320Fnm": "30001968_320.jpg",
+   "scnBssTm": "71",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001969",
+   "movNm": "FFF2026 필름게이트 단편선2",
+   "i320Fnm": "30001969_320.jpg",
+   "scnBssTm": "70",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001970",
+   "movNm": "FFF2026 필름게이트 단편선3",
+   "i320Fnm": "30001970_320.jpg",
+   "scnBssTm": "60",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001971",
+   "movNm": "FFF2026 필름게이트 단편선4",
+   "i320Fnm": "30001971_320.jpg",
+   "scnBssTm": "73",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001990",
+   "movNm": "The Types of Whiskey ; With HIGHLAND PARK",
+   "i320Fnm": "30001990_320.jpg",
+   "scnBssTm": "90",
+   "cratgClsCd": "01",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001991",
+   "movNm": "The Types of Whiskey ; With MACALLAN",
+   "i320Fnm": "30001991_320.jpg",
+   "scnBssTm": "90",
+   "cratgClsCd": "01",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "89499",
+   "movNm": "스윙걸즈",
+   "i320Fnm": "89499_320.jpg",
+   "scnBssTm": "103",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001314",
+   "movNm": "암살자(들)",
+   "i320Fnm": "30001314_320.jpg",
+   "scnBssTm": "131",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "86503",
+   "movNm": "오늘 밤, 세계에서 이 사랑이 사라진다 해도",
+   "i320Fnm": "86503_320.jpg",
+   "scnBssTm": "121",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "79210",
+   "movNm": "원피스 필름 골드",
+   "i320Fnm": "79210_320.jpg",
+   "scnBssTm": "120",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001945",
+   "movNm": "인간 초거대 알고리즘-더 무비",
+   "i320Fnm": "30001945_320.jpg",
+   "scnBssTm": "129",
+   "cratgClsCd": "03",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "78058",
+   "movNm": "진격의 거인-홍련의 화살",
+   "i320Fnm": "78058_320.jpg",
+   "scnBssTm": "119",
+   "cratgClsCd": "02",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001609",
+   "movNm": "트레인스포팅 ",
+   "i320Fnm": "30001609_320.jpg",
+   "scnBssTm": "94",
+   "cratgClsCd": "01",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001584",
+   "movNm": "흐르는 여정",
+   "i320Fnm": "30001584_320.jpg",
+   "scnBssTm": "125",
+   "cratgClsCd": "04",
+   "atktRate": "0.01",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001963",
+   "movNm": "2026 스토리업 쇼츠 특별전 섹션 1.새로운 시선-사람을 다시 보다",
+   "i320Fnm": "30001963_320.jpg",
+   "scnBssTm": "70",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001952",
+   "movNm": "고래의 바다",
+   "i320Fnm": "30001952_320.jpg",
+   "scnBssTm": "91",
+   "cratgClsCd": "04",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001046",
+   "movNm": "군체",
+   "i320Fnm": "30001046_320.jpg",
+   "scnBssTm": "122",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001624",
+   "movNm": "극장판 마카앤로니-기억탐험 대소동!",
+   "i320Fnm": "30001624_320.jpg",
+   "scnBssTm": "72",
+   "cratgClsCd": "04",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001595",
+   "movNm": "낮과 밤은 서로에게",
+   "i320Fnm": "30001595_320.jpg",
+   "scnBssTm": "80",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001773",
+   "movNm": "눈 내리는 여름, 너에게",
+   "i320Fnm": "30001773_320.jpg",
+   "scnBssTm": "94",
+   "cratgClsCd": "03",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30002000",
+   "movNm": "도시의 앨리스",
+   "i320Fnm": "30002000_320.jpg",
+   "scnBssTm": "113",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001937",
+   "movNm": "돼지지옥",
+   "i320Fnm": "30001937_320.jpg",
+   "scnBssTm": "104",
+   "cratgClsCd": "01",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001568",
+   "movNm": "레위기",
+   "i320Fnm": "30001568_320.jpg",
+   "scnBssTm": "88",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001770",
+   "movNm": "마린 알솝",
+   "i320Fnm": "30001770_320.jpg",
+   "scnBssTm": "90",
+   "cratgClsCd": "04",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001999",
+   "movNm": "멀고도 가까운 ",
+   "i320Fnm": "30001999_320.jpg",
+   "scnBssTm": "147",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001588",
+   "movNm": "메릴 스트립 프로젝트",
+   "i320Fnm": "30001588_320.jpg",
+   "scnBssTm": "103",
+   "cratgClsCd": "03",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "79874",
+   "movNm": "무현, 두 도시 이야기-파이널 컷",
+   "i320Fnm": "79874_320.jpg",
+   "scnBssTm": "124",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30002002",
+   "movNm": "사물의 상태",
+   "i320Fnm": "30002002_320.jpg",
+   "scnBssTm": "122",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001644",
+   "movNm": "삼춘, 어디 감수광",
+   "i320Fnm": "30001644_320.jpg",
+   "scnBssTm": "95",
+   "cratgClsCd": "03",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30002001",
+   "movNm": "시간의 흐름 속으로",
+   "i320Fnm": "30002001_320.jpg",
+   "scnBssTm": "176",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001586",
+   "movNm": "아름다운 초저녁달",
+   "i320Fnm": "30001586_320.jpg",
+   "scnBssTm": "119",
+   "cratgClsCd": "03",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30000874",
+   "movNm": "오늘 밤,  세계에서 이 사랑이 사라진다 해도",
+   "i320Fnm": "30000874_320.jpg",
+   "scnBssTm": "106",
+   "cratgClsCd": "03",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001579",
+   "movNm": "장님 버드나무와 잠자는 여자",
+   "i320Fnm": "30001579_320.jpg",
+   "scnBssTm": "108",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001550",
+   "movNm": "최종면접 ",
+   "i320Fnm": "30001550_320.jpg",
+   "scnBssTm": "107",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001987",
+   "movNm": "클리프 부스의 더 뻔뻔한 모험",
+   "i320Fnm": "30001987_320.jpg",
+   "scnBssTm": "143",
+   "cratgClsCd": "01",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "82987",
+   "movNm": "타오르는 여인의 초상",
+   "i320Fnm": "82987_320.jpg",
+   "scnBssTm": "121",
+   "cratgClsCd": "02",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001342",
+   "movNm": "타짜-벨제붑의 노래",
+   "i320Fnm": "30001342_320.jpg",
+   "scnBssTm": "129",
+   "cratgClsCd": "01",
+   "atktRate": "0",
+   "mblUrl": null
+  },
+  {
+   "coCd": "A420",
+   "movNo": "30001464",
+   "movNm": "하트 오브 비스트",
+   "i320Fnm": "30001464_320.jpg",
+   "scnBssTm": "101",
+   "cratgClsCd": "03",
+   "atktRate": "0",
+   "mblUrl": null
+  }
+ ]
+}
