@@ -32,11 +32,13 @@ def make(conn, settings, uid=111):
     user_data = {}
     ctx = SimpleNamespace(application=SimpleNamespace(bot_data={"settings": settings, "conn": conn}), user_data=user_data)
 
-    def update(data=None):
+    def update(data=None, text=None):
+        msg = Msg(log)
+        msg.text = text
         return SimpleNamespace(
             effective_user=SimpleNamespace(id=uid, full_name="테스터"),
             effective_chat=SimpleNamespace(id=uid, type="private"),
-            effective_message=Msg(log),
+            effective_message=msg,
             callback_query=Query(data, log) if data else None,
         )
     return ctx, update, log
@@ -63,8 +65,25 @@ async def test_wizard_creates_rule_visible_everywhere(conn, settings):
 
     await bot.cmd_new(update(), ctx)
     text, kb = log[-1]
-    assert text.startswith("1/6") and "w|mv|30001323" in buttons(kb)
-    for data in ["w|mv|30001323", "w|go|th", "w|th|0013", "w|th|0059", "w|go|sc", "w|sc|IMAX", "w|sc|SCREENX",
+    assert text.startswith("1/6") and "w|an|" in buttons(kb)
+    # 영화: 이름 검색 (메시지로 보내기)
+    await bot.on_text(update(text="오디세이"), ctx)
+    assert buttons(log[-1][1])[:1] == ["w|mv|30001323"]
+    await click(ctx, update, "w|mv|30001323")
+    await click(ctx, update, "w|go|th")
+    # 극장: 지역 → 극장
+    assert "w|rg|01" in buttons(log[-1][1]) and "서울 (28)" in str(log[-1][1])
+    await click(ctx, update, "w|rg|01")
+    if "w|th|0013" not in buttons(log[-1][1]):
+        await click(ctx, update, "w|pg|1")  # 서울 28곳 → 2쪽
+    assert "w|th|0013" in buttons(log[-1][1])
+    await click(ctx, update, "w|th|0013")
+    await click(ctx, update, "w|rg|")  # 지역 목록으로
+    # 극장: 이름 검색
+    await bot.on_text(update(text="영등포"), ctx)
+    assert "w|th|0059" in buttons(log[-1][1]) and "선택: 용산아이파크몰" in log[-1][0]
+    await click(ctx, update, "w|th|0059")
+    for data in ["w|go|sc", "w|sc|IMAX", "w|sc|SCREENX",
                  "w|go|dk", "w|dk|weekdays", "w|wd|5", "w|wd|6", "w|go|tm", "w|tm|1800", "w|md|every"]:
         assert data in buttons(log[-1][1]), (data, log[-1][0])
         await click(ctx, update, data)
@@ -78,7 +97,7 @@ async def test_wizard_creates_rule_visible_everywhere(conn, settings):
         ["30001323"], ["0013", "0059"], ["IMAX", "SCREENX"], (5, 6), "1800", "every", "telegram")
 
     await bot.cmd_list(update(), ctx)
-    assert f"#{r.id} 🔎 감시 중" in log[-1][0] and "오디세이" in log[-1][0]
+    assert f"#{r.id} 🔎 감시 중" in log[-1][0] and "오디세이" in log[-1][0] and "영등포타임스퀘어" in log[-1][0]
 
     await bot.cmd_delete(update(), ctx)
     await click(ctx, update, f"del|{r.id}")
@@ -91,7 +110,7 @@ async def test_wizard_range_and_all_new(conn, settings):
     ctx, update, log = make(conn, settings)
     await bot.cmd_new(update(), ctx)
     days = None
-    for data in ["w|an|", "w|go|th", "w|th|0013", "w|go|sc", "w|sc|4DX", "w|go|dk", "w|dk|range"]:
+    for data in ["w|an|", "w|go|th", "w|rg|01", "w|pg|1", "w|th|0013", "w|go|sc", "w|sc|4DX", "w|go|dk", "w|dk|range"]:
         await click(ctx, update, data)
     days = [b for b in buttons(log[-1][1]) if b.startswith("w|rs|")]
     await click(ctx, update, days[1])
@@ -135,3 +154,10 @@ async def test_link_command_issues_code(conn, settings):
     u = user_store.get_user_by_telegram(conn, "111")
     from backend.core.timeutil import utcnow
     assert user_store.consume_link_code(conn, code, utcnow()) == u["id"]
+
+
+async def test_text_outside_wizard_shows_help(conn, settings):
+    seed_catalog(conn)
+    ctx, update, log = make(conn, settings)
+    await bot.on_text(update(text="안녕"), ctx)
+    assert "/new" in log[-1][0]

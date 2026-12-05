@@ -25,7 +25,7 @@ def _own(conn, rule_id: int, user: dict):
 def _views(conn, rules, settings):
     now = utcnow()
     movies = catalog.movies_by_no(conn)
-    theaters = {t["code"]: t for t in catalog.list_theaters(conn)}
+    theaters = catalog.theaters_by_code(conn)
     block = block_info(conn, now)
     return [rule_view(conn, r, settings, now, movies=movies, theaters=theaters, block=block) for r in rules]
 

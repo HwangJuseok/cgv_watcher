@@ -15,22 +15,6 @@ class MeUpdate(BaseModel):
     new_movie_alert: bool | None = None
 
 
-class MovieIn(BaseModel):
-    movie_no: str = Field(pattern=r"^\d{6,10}$", description="CGV 영화 코드 (movNo)")
-    name: str = Field(min_length=1, max_length=100)
-
-
-class TheaterIn(BaseModel):
-    code: str = Field(pattern=r"^[A-Za-z0-9]{4}$", description="요청에 쓰는 극장 코드 (siteNo)")
-    name: str = Field(min_length=1, max_length=60)
-    region: str | None = Field(default=None, max_length=20)
-
-
-class TheaterUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=60)
-    region: str | None = Field(default=None, max_length=20)
-
-
 class DateCondIn(BaseModel):
     kind: Literal["all", "range", "dates", "weekends", "weekdays"]
     start: str | None = Field(default=None, pattern=r"^\d{8}$")
@@ -71,9 +55,3 @@ class ChannelIn(BaseModel):
 
 class ChannelPatch(BaseModel):
     enabled: bool
-
-
-class GradeConfirm(BaseModel):
-    grade_cd: str = Field(min_length=1, max_length=10)
-    movknd: str = Field(default="", max_length=40, description="movkndDsplNm 값 (예: 'SCREENX 2D')")
-    screen_type: str

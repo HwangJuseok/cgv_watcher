@@ -73,13 +73,10 @@ def test_admin_only(client, conn):
     _, ha = login(client, conn, "999", admin=True)
     r = client.get("/api/v1/admin/stats", headers=ha)
     assert r.status_code == 200 and "last_1h" in r.json()["requests"]
-    body = {"grade_cd": "08", "movknd": "SCREENX 2D", "screen_type": "SCREENX"}
-    assert client.put("/api/v1/admin/screen-grades", json=body, headers=ha).status_code == 404  # 아직 본 적 없음
-    from backend.core.store import catalog
-    catalog.observe_grade(conn, "08", "프리미엄관", "SCREENX 2D", "SCREENX", utcnow())
-    assert client.put("/api/v1/admin/screen-grades", json=body, headers=h).status_code == 403
-    assert client.put("/api/v1/admin/screen-grades", json=body, headers=ha).status_code == 200
-    assert catalog.confirmed_grade_map(conn) == {("08", "SCREENX 2D"): "SCREENX"}
+    st = r.json()
+    assert {"by_endpoint_24h", "last_1h"} <= set(st["requests"]) and "recent_syncs" in st["catalog"]
+    assert client.get("/api/v1/admin/screen-grades", headers=h).status_code == 403
+    assert client.get("/api/v1/admin/screen-grades", headers=ha).status_code == 200
 
 
 def test_rule_crud_and_ownership(client, conn):
@@ -123,16 +120,29 @@ def test_rule_validation(client, conn, bad):
     assert client.post("/api/v1/rules", json=bad, headers=h).status_code == 422
 
 
-def test_catalog_add_and_search(client, conn):
+def test_catalog_is_read_only_list_from_cgv(client, conn):
     _, h = login(client, conn)
-    r = client.post("/api/v1/catalog/movies", json={"movie_no": "30009999", "name": "새 영화"}, headers=h)
-    assert r.status_code == 201 and r.json()["created"]
-    assert [m["movie_no"] for m in client.get("/api/v1/catalog/movies?q=새", headers=h).json()] == ["30009999"]
-    assert client.post("/api/v1/catalog/theaters", json={"code": "00!3", "name": "x"}, headers=h).status_code == 422
-    assert client.get("/api/v1/catalog/regions", headers=h).json() == [{"region": "서울", "theaters": 2}]
-    assert any(s["code"] == "IMAX" and s["special"] for s in client.get("/api/v1/catalog/screen-types", headers=h).json())
-    # 극장 수정은 관리자만
-    assert client.patch("/api/v1/catalog/theaters/0013", json={"region": "서울"}, headers=h).status_code == 403
+    # 코드 직접 입력 경로 없음
+    assert client.post("/api/v1/catalog/movies", json={"movie_no": "30009999", "name": "x"}, headers=h).status_code == 405
+    assert client.post("/api/v1/catalog/theaters", json={"code": "9999", "name": "x"}, headers=h).status_code == 405
+    # 지역 → 극장, 이름 검색
+    regions = client.get("/api/v1/catalog/regions", headers=h).json()
+    assert regions[0] == {"code": "01", "name": "서울", "theaters": 28} and len(regions) == 9
+    seoul = client.get("/api/v1/catalog/theaters?region=01", headers=h).json()
+    assert len(seoul) == 28 and {"0013", "P013"} <= {t["code"] for t in seoul}
+    found = client.get("/api/v1/catalog/theaters?q=용산", headers=h).json()
+    assert {(t["code"], t["name"]) for t in found} == {("0013", "용산아이파크몰"), ("P013", "씨네드쉐프 용산")}
+    # 영화 검색
+    assert [m["movie_no"] for m in client.get("/api/v1/catalog/movies?q=오디세이", headers=h).json()] == ["30001323"]
+    types = {t["code"]: t for t in client.get("/api/v1/catalog/screen-types", headers=h).json()}
+    assert types["IMAX"]["verified"] and not types["DOLBY"]["verified"] and "SPHEREX" not in types
+
+
+def test_rule_rejects_codes_not_in_cgv_list(client, conn):
+    _, h = login(client, conn)
+    assert client.post("/api/v1/rules", json={**RULE, "theaters": ["9999"]}, headers=h).status_code == 422
+    conn.execute("UPDATE theaters SET active = 0 WHERE code = '0059'")  # 목록에서 빠진 극장
+    assert client.post("/api/v1/rules", json={**RULE, "theaters": ["0059"]}, headers=h).status_code == 422
 
 
 def test_channels_and_test_notification(client, conn):

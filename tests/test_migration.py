@@ -59,14 +59,38 @@ def test_plan_preserves_exact_combinations(tmp_path):
     assert expanded == original
 
 
-def test_apply_is_idempotent(tmp_path, conn, settings):
+def test_review_against_catalog_and_apply(tmp_path, conn, settings):
+    """목록에 있는 코드는 그대로, 없는 코드는 '확인 필요'로 (코드·이름을 바꾸지 않음)."""
+    from .conftest import seed_catalog
+    from backend.scripts.migrate_legacy import review
+    seed_catalog(conn)
     p = tmp_path / "old.db"
-    make_legacy(p, [("111", "telegram", "30001323", "0013", "20261206", "IMAX", "")])
+    make_legacy(p, [
+        ("111", "telegram", "30001323", "0013", "20261206", "IMAX", ""),   # 둘 다 목록에 있음
+        ("111", "telegram", "30001323", "9999", "20261207", "IMAX", ""),   # 극장 코드가 목록에 없음
+        ("111", "telegram", "20000001", "0059", "20261208", "SCREENX", ""),  # 영화가 목록에 없음(상영 종료 등)
+    ])
     planned, _ = plan(read_legacy(str(p)), TODAY)
-    assert len(apply(conn, planned, settings, KST_BASE)) == 1
-    assert apply(conn, planned, settings, KST_BASE) == []
+    review(conn, planned)
+    by = {(tuple(r["movies"]), tuple(r["theaters"])): r for r in planned}
+    ok_rule = by[(("30001323",), ("0013",))]
+    assert ok_rule["status"] == "active"
+    assert any("CGV 목록 '용산아이파크몰'와 일치" in n for n in ok_rule["notes"])
+    assert by[(("30001323",), ("9999",))]["status"] == "needs_review"
+    assert by[(("20000001",), ("0059",))]["status"] == "needs_review"
+    assert any("영등포타임스퀘어" in n and "기존 봇 표시명 '영등포'" in n for n in by[(("20000001",), ("0059",))]["notes"])
+
+    ids = apply(conn, planned, settings, KST_BASE)
+    assert len(ids) == 3 and apply(conn, planned, settings, KST_BASE) == []  # 두 번 실행해도 중복 없음
     u = user_store.get_user_by_telegram(conn, "111")
-    assert [c["kind"] for c in user_store.list_channels(conn, u["id"])] == ["telegram"]
-    assert catalog.get_theater(conn, "0013")["name_verified"] == 0  # 응답으로 확인 전
-    r = rule_store.list_for_user(conn, u["id"])[0]
-    assert r.source == "legacy" and r.date_cond.dates == ("20261206",)
+    status = {tuple(r.theaters): r.status for r in rule_store.list_for_user(conn, u["id"])}
+    assert status[("0013",)] == "active" and status[("9999",)] == "needs_review"
+    t = catalog.get_theater(conn, "9999")
+    assert t["needs_review"] == 1 and t["active"] == 0 and t["source"] == "legacy"
+    assert catalog.get_theater(conn, "0013")["name"] == "용산아이파크몰"  # 기존 카탈로그는 건드리지 않음
+    # '확인 필요' 규칙은 감시하지 않는다
+    from backend.core import planner
+    from backend.core.store import catalog as cat
+    targets = planner.compute_targets(rule_store.list_active(conn), cat.movies_by_no(conn), cat.theaters_by_code(conn),
+                                      TODAY, 21, [])
+    assert {k[1] for k in targets} == {"0013"}

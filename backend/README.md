@@ -36,8 +36,8 @@ backend/.venv/bin/python -m backend.bot
 ## 처음 쓰는 순서
 
 1. 봇에서 `/start` → 답장에 텔레그램 ID가 보입니다. `.env`의 `ADMIN_TELEGRAM_IDS`에 넣고 worker·api·bot을 다시 시작합니다.
-2. 영화·극장을 카탈로그에 추가합니다(아래 "카탈로그" 참고). 2·3단계 웹·앱이 생기기 전에는 API로 추가합니다.
-3. 봇에서 `/new`로 규칙을 만듭니다. `/list`로 상태를 봅니다.
+2. worker가 처음 뜨면 카탈로그(CGV 지역·극장·영화 목록)를 바로 한 번 받아 옵니다(약 15초, 목록 요청 6건).
+3. 봇에서 `/new` → 영화(이름 검색 가능) → 지역 → 극장(이름 검색 가능) → 상영관 → 날짜 → 시간대 → 알림 방식. `/list`로 상태를 봅니다.
 
 ### API 토큰 받기 (curl)
 
@@ -49,22 +49,27 @@ curl -s -X POST localhost:8000/api/v1/auth/exchange -H 'content-type: applicatio
 export TOKEN=...
 ```
 
-### 카탈로그 (영화·극장 추가)
+### 카탈로그 (CGV 목록 자동 동기화)
 
-CGV 접근 원칙상 기존에 쓰던 요청(`searchSchByMov`) 하나만 씁니다. 이 요청은 영화 코드·극장 코드·날짜를 알아야 보낼 수 있어서, **영화 목록·극장 목록을 자동으로 가져올 수 없습니다.** 그래서:
+극장·영화는 **CGV 목록에서 가져온 것만** 고를 수 있습니다. 코드를 직접 넣는 경로(API·봇)는 없습니다.
 
-- 영화·극장은 직접 추가합니다. 이름은 대충 넣어도 됩니다. 감시 중 실제 응답이 오면 응답의 영화명·극장명으로 자동 보정되고(`name_verified`), 관리자에게 알림이 갑니다.
-- 응답에서 확인되는 상영관(번호·이름·종류)은 자동으로 `theater_screens`에 쌓입니다.
-- 회차를 본 적 있는 영화가 7일 넘게 어떤 날짜에서도 회차가 없으면 비활성 처리됩니다(이력은 남음).
+| 목록 요청 (GET, `https://cgv.co.kr/api/v1/booking/…`) | 용도 | 동기화 1회당 |
+|---|---|---|
+| `searchRegnList?coCd=A420` | 지역 9개 + 극장 171개 | 1건 |
+| `searchAtktTopPostrList?coCd=A420&movNm=&div=&attrCd=` | 전체 영화 목록(예매율 포함) | 1건 |
+| 같은 요청, `div=CUST_EXPO_MOVTYP_CD&attrCd=04/08/03/06` | IMAX / SCREENX / 4DX / DOLBY 상영 영화 | 4건 |
 
-```bash
-curl -s -X POST localhost:8000/api/v1/catalog/movies -H "authorization: Bearer $TOKEN" \
-  -H 'content-type: application/json' -d '{"movie_no":"30001323","name":"오디세이"}'
-curl -s -X POST localhost:8000/api/v1/catalog/theaters -H "authorization: Bearer $TOKEN" \
-  -H 'content-type: application/json' -d '{"code":"0013","name":"용산","region":"서울"}'
-```
+- 경로와 파라미터는 CGV 예매 페이지(`/cnm/movieBook`) 프론트 코드에서 확인했습니다. 프론트 코드상 Turnstile 처리가 붙은 요청은 `searchSchByMov`·`searchMovScnInfo` 둘뿐이고 위 목록 요청에는 없습니다. `searchMovScnInfo`는 쓰지 않습니다.
+- 빈도: `CATALOG_SYNC_TIMES`(기본 `06:10`, 최대 2개) + 시도 사이 최소 `CATALOG_MIN_GAP_HOURS`(기본 6시간, 4 미만 불가). 카탈로그가 비어 있을 때만 시작 직후 1회 받습니다.
+- 목록 요청도 회차 조회와 같은 최소 간격·시간당 상한·차단 백오프를 따르고, `crawl_metrics.endpoint`로 따로 집계됩니다.
+- 새 영화는 자동 추가, 목록에서 빠진 영화·극장은 비활성(이력 유지). 비활성 영화만 고른 규칙은 만료 후 알림.
+- 실패하면 마지막 성공 목록을 그대로 쓰고, 2회 연속 실패하면 관리자 경고.
+- 첫 성공 동기화는 기준선입니다. 그 뒤 특별관 목록에 처음 나타난 영화가 "새 특별관 영화"(알림 on/off는 사용자별).
 
-**극장 코드 주의:** `0013`으로 요청하면 응답은 `P013 씨네드쉐프 용산`입니다. 새 백엔드는 응답 극장을 기준으로 이름을 고치고 `code_mismatch=true`로 표시합니다. 용산아이파크몰의 올바른 요청 코드는 확인하지 못했습니다.
+### 응답 극장 불일치 ("코드 불일치")
+
+CGV 극장 목록에서 `0013 용산아이파크몰`과 `P013 씨네드쉐프 용산`은 별개 극장입니다. 그런데 오디세이를 `siteNo=0013`으로 조회하면 P013 회차만 돌아옵니다(듄-파트 3을 같은 0013으로 조회하면 0013 회차가 옴).
+→ 회차 응답의 `siteNo`가 요청 극장과 다른 행은 버리고, 극장 이름·코드는 바꾸지 않습니다. 요청 극장 회차가 하나도 없고 다른 극장 회차만 온 (영화, 극장, 날짜)는 `crawl_targets.site_mismatch`에 표시되고 규칙 상태가 "코드 불일치"가 되며 관리자에게 알립니다. 요청 극장 회차가 다시 오면 표시가 지워집니다.
 
 ## 환경변수
 
@@ -82,46 +87,46 @@ curl -s -X POST localhost:8000/api/v1/catalog/theaters -H "authorization: Bearer
 | `CGV_BLOCK_BACKOFF_BASE_SEC` | 1800 | 차단 감지 시 첫 대기. 다시 차단되면 2배씩, 최대 6시간 |
 | `NOTIFY_BATCH_WINDOW_SEC` | 5 | 이 시간 안에 쌓인 알림을 한 메시지로 |
 | `BOOKING_URL_TEMPLATE` | `https://cgv.co.kr/` | 알림의 예매 링크. `{movie_no}` `{theater_code}` `{date}` 사용 가능 |
+| `CATALOG_SYNC_TIMES` | `06:10` | 카탈로그 동기화 시각(한국 시간), 최대 2개 (`06:10,18:10`) |
+| `CATALOG_MIN_GAP_HOURS` | 6 | 동기화 시도 사이 최소 간격(4 미만 불가) |
 | `APNS_*`, `WEBPUSH_*`, `VAPID_*` | 꺼짐 | 3단계·2단계에서 설정 |
 
 ## 감지 방식
 
 - **조회 대상**: 활성 규칙을 모두 합친 (영화, 극장, 날짜) 집합. 같은 대상은 한 번만 조회. 지난 날짜, 그리고 "첫 오픈만" 규칙이 원하는 상영관이 이미 모두 열린 대상은 뺍니다.
 - **우선순위**: 그 영화·극장에서 회차가 확인된 가장 먼 날짜의 다음 1~2일은 hot(60초), 회차가 있는 날짜는 warm(180초), 먼 날짜일수록 cold·far. 변화 없는 조회가 이어지면 최대 2배까지 늘립니다. 전체 속도 상한은 별도로 강제합니다.
-- **판정**: 회차 필드(`sascnsGradCd/Nm`, `movkndDsplNm`, `frSeatCnt`, `salEndTm` 등)로만 판단합니다. 잔여석이 있고 판매 마감 전이면 "열림".
+- **판정**: 회차 필드(`tcscnsGradCd`, `sascnsGradCd`, `movkndDsplNm`, `frSeatCnt`, `salEndTm` 등)로만 판단합니다. 잔여석이 있고 판매 마감 전이면 "열림".
 - **이벤트**: 상영관 종류별로 "열린 회차 없음 → 있음"이면 `opened`, 이미 열린 종류에 처음 보는 회차가 열리면 `new_showtime`. 이벤트는 고유 키로 DB에 남아 재시작해도 다시 보내지 않습니다.
 - **알림 방식**: 규칙마다 "조합별 첫 오픈만"(once) 또는 "새 회차마다"(every). 규칙을 새로 만들면 이미 열려 있는 회차를 바로 알려 줍니다.
 - **차단**: 403·429·503·Cloudflare 챌린지는 "차단"으로 보고 모든 조회를 멈춥니다(30분 → 1시간 → … 최대 6시간). 연속 오류 5회도 차단 의심으로 같은 처리. 관리자에게 텔레그램 경고만 보내고 우회는 하지 않습니다.
 
 ### 상영관 종류 분류
 
-관리자가 확정한 (`sascnsGradCd`, `movkndDsplNm`) 매핑 → `movkndDsplNm` 값 → `sascnsGradNm` 값 순으로 봅니다.
+`tcscnsGradCd`(상영관 기술 등급) → `movkndDsplNm`(포맷 표시명) → `sascnsGradCd`(판매 등급) 순으로 봅니다. 코드표와 근거는 `backend/core/screens.py`에 있습니다.
 
-실제 응답으로 확인한 값(2026-12-05):
+| 판정 근거 | 값 → 종류 | 검증 |
+|---|---|---|
+| `tcscnsGradCd` | 03 → IMAX, 02 → 4DX | **실제 응답** (0013 IMAX관 / 4DX관, 듄-파트 3 12/16) |
+| `tcscnsGradCd` | 04 → SCREENX | 프론트 정의만 |
+| `movkndDsplNm` | `IMAX…` → IMAX, `4DX…`·`ULTRA 4DX…` → 4DX | `IMAX LASER 2D`, `4DX 2D` 실제 확인 |
+| `movkndDsplNm` | `SCREENX…` → SCREENX | `SCREENX 2D` 실제 확인 (0059 6관[SCREENX], 등급 08 프리미엄관) |
+| `movkndDsplNm` | `DOLBY…` → DOLBY | 미검증 |
+| `sascnsGradCd` | 05 → TEMPUR | 실제 확인 (P013) |
+| `sascnsGradCd` | 03 GOLD CLASS, 06 CINE de CHEF, 07 CINE&FORET, 08 PREMIUM, 09 PRIVATE, 24 SUITE | 프론트 정의만 |
+| 그 외 | 셋 다 일반(01, 2D) → 일반, 판단 불가 → 기타(관리자 경고, 어떤 규칙에도 안 걸림) | |
 
-| 극장 | sascnsGradCd | sascnsGradNm | movkndDsplNm | 상영관명 | 분류 |
-|---|---|---|---|---|---|
-| 씨네드쉐프 용산(P013) | 05 | TEMPUR CINEMA | 2D | 템퍼 시네마 A/B | TEMPUR |
-| CGV 영등포타임스퀘어(0059) | 08 | 프리미엄관 | SCREENX 2D | 6관[SCREENX] (리클라이너,Laser) | SCREENX |
-
-등급 08 "프리미엄관"은 여러 특별관을 묶는 포괄 등급으로 보여서, 등급 코드만으로는 종류를 정하지 않습니다. IMAX·4DX 회차의 실제 값은 아직 확인하지 못했습니다. 처음 보는 (등급, 포맷) 조합이 나오면 관리자에게 자동 분류 결과를 알리고 확정을 요청합니다.
-
-```bash
-curl -s localhost:8000/api/v1/admin/screen-grades -H "authorization: Bearer $TOKEN"
-curl -s -X PUT localhost:8000/api/v1/admin/screen-grades -H "authorization: Bearer $TOKEN" \
-  -H 'content-type: application/json' -d '{"grade_cd":"08","movknd":"SCREENX 2D","screen_type":"SCREENX"}'
-```
+기술 포맷이 판매 등급보다 우선합니다: 등급 08 "프리미엄관"인 SCREENX관은 SCREENX. `movkndCd` 숫자는 쓰지 않습니다(실제 응답에서 08이 "4DX 2D"였고, 영화 필터 코드 08은 SCREENX라 체계가 다름). 관측된 조합은 `GET /api/v1/admin/screen-grades`로 볼 수 있습니다.
 
 ## API 요약 (`/api/v1`, 전부 `Authorization: Bearer <토큰>` 필요)
 
 | 분류 | 경로 |
 |---|---|
 | 인증 | `POST /auth/exchange`(코드→토큰, 토큰 불필요), `GET /auth/me`, `POST /auth/logout`, `PATCH /me`(새 영화 알림 on/off) |
-| 카탈로그 | `GET/POST /catalog/movies`, `GET/POST /catalog/theaters`, `PATCH /catalog/theaters/{code}`(관리자), `GET /catalog/regions`, `GET /catalog/theaters/{code}/screens`, `GET /catalog/screen-types` |
+| 카탈로그(읽기 전용) | `GET /catalog/movies?q=&special=IMAX`, `GET /catalog/regions`, `GET /catalog/theaters?region=01&q=`, `GET /catalog/theaters/{code}/screens`, `GET /catalog/screen-types`(검증 여부 포함) |
 | 규칙 | `GET/POST /rules`, `GET/PATCH/DELETE /rules/{id}` (`PATCH {"status":"paused"}`로 일시 중지) |
 | 채널 | `GET/POST /channels`, `PATCH /channels/{id}`(on/off), `DELETE /channels/{id}`, `GET /channels/webpush/vapid-public-key` |
 | 알림 | `GET /notifications`(이력, 채널별 발송 상태), `POST /notifications/test` |
-| 관리자 | `GET /admin/stats`(요청 수·오류율·차단·감지 지연), `GET /admin/screen-grades`, `PUT /admin/screen-grades` |
+| 관리자 | `GET /admin/stats`(요청 종류별 수·오류율·차단·감지 지연·카탈로그 동기화 이력·코드 불일치 대상), `GET /admin/screen-grades` |
 
 자세한 스키마는 api 실행 후 `/docs`.
 
@@ -133,13 +138,13 @@ curl -s -X PUT localhost:8000/api/v1/admin/screen-grades -H "authorization: Bear
 
 1. 기존 서버가 도는 곳에서 DB를 복사해 둡니다: `cp data/user_data.db data/user_data.backup.db`
 2. 새 백엔드 설치, `.env`에 `ADMIN_TELEGRAM_IDS` 추가.
-3. 이관 미리보기 → 반영:
+3. worker를 띄워 카탈로그 동기화가 끝나게 한 뒤(이관은 CGV 목록과 대조하므로 카탈로그가 필요), 이관 미리보기 → 반영:
    ```bash
    backend/.venv/bin/python -m backend.scripts.migrate_legacy --legacy data/user_data.db
    backend/.venv/bin/python -m backend.scripts.migrate_legacy --legacy data/user_data.db --apply
    ```
-   지난 날짜, 텔레그램 ID 없는 iOS 등록은 건너뜁니다. 예전 "2D" 조건은 "일반"으로 옮기고 경고를 표시합니다(예전 판정이 거의 항상 참이었으므로 정말 필요한지 확인).
-4. **worker와 api를 먼저 띄웁니다** (기존 서버는 그대로). 이때부터 새 시스템이 감시·알림을 합니다. 로그에 `조회 … → ok`가 나오는지, `/api/v1/admin/stats`에 차단이 없는지 확인합니다.
+   지난 날짜, 텔레그램 ID 없는 iOS 등록은 건너뜁니다. 영화·극장 코드는 CGV 목록과 대조해 **맞으면 그대로, 안 맞으면 규칙을 "확인 필요"로** 만들어 감시하지 않습니다(코드·이름을 조용히 바꾸지 않음). 예전 "2D" 조건은 "일반"으로 옮기고 경고를 표시합니다.
+4. **worker와 api를 먼저 띄웁니다** (기존 서버는 그대로, 3번에서 이미 worker를 띄웠다면 그대로). 이때부터 새 시스템이 감시·알림을 합니다. 로그에 `조회 … → ok`가 나오는지, `/api/v1/admin/stats`에 차단이 없는지 확인합니다.
 5. 기존 서버(`python main.py`)를 끄고 **바로** `python -m backend.bot`을 띄웁니다. 봇 명령이 몇 초 응답하지 않을 뿐, 알림은 worker가 계속 보냅니다.
 6. 텔레그램에서 `/start`, `/list`로 이관된 규칙을 확인합니다. 예전 봇의 하단 버튼을 누르면 새 위저드로 안내됩니다.
 7. 되돌리기: 새 bot을 끄고 기존 `main.py`를 다시 띄우면 됩니다(기존 DB는 읽기만 했으므로 그대로).
@@ -147,6 +152,7 @@ curl -s -X PUT localhost:8000/api/v1/admin/screen-grades -H "authorization: Bear
 ## 알려진 한계 (확인하지 못한 것)
 
 - 예매 딥링크: 기존 링크 `m.cgv.co.kr/Schedule/?tc=…&d=…`는 cgv.co.kr 메인으로 리다이렉트됩니다(2026-12-05 확인). 극장·날짜까지 바로 여는 새 링크 형식은 확인하지 못해 기본값을 메인 페이지로 두었습니다.
-- IMAX·4DX의 실제 `sascnsGradCd/Nm`·`movkndDsplNm` 값 (ScreenX는 확인됨).
-- 새 영화 자동 발견: 영화 목록 요청을 쓰지 않으므로 "새로 등록되는 특별관 영화 전부" 규칙은 카탈로그에 새로 추가된 영화를 대상으로 합니다. 새 영화 알림도 카탈로그에 있는 영화의 특별관 회차가 처음 확인될 때 나갑니다.
+- DOLBY와 프리미엄관(GOLD CLASS, SUITE 등)의 실제 회차 응답 값. SCREENX관의 `tcscnsGradCd`(04로 추정)도 실제 행으로는 미확인.
+- 0013 오디세이 응답에 P013 회차만 오는 이유(같은 건물의 별도 극장이라 그런 것으로 추정).
+- 예매 가능 날짜 목록(`searchSiteScnscYmdListBy{Mov,Site}`)은 응답 형식만 확인했고 사용하지 않습니다.
 - APNs·웹 푸시는 코드와 단위 테스트만 있고 실제 발송은 3단계·2단계에서 확인합니다.

@@ -1,81 +1,61 @@
-"""카탈로그 조회·검색·추가.
+"""카탈로그 조회·검색 (읽기 전용).
 
-영화 목록을 자동으로 가져오는 CGV 요청은 쓰지 않는다(허용된 요청은 searchSchByMov 하나).
-그래서 영화·극장은 여기서 직접 추가하고, 이름은 감시 중 실제 응답으로 확인·보정된다.
+극장·영화는 worker의 카탈로그 동기화(CGV 목록 요청, 하루 1~2회)로만 들어온다. 코드를 직접 넣는 API는 없다.
+극장은 지역 → 극장 순으로 고르거나 이름으로 검색한다.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import json
 
-from ...core.db import tx
-from ...core.screens import SCREEN_TYPES, SPECIAL_TYPES
+from fastapi import APIRouter, Depends
+
+from ...core.screens import SCREEN_TYPES, SPECIAL_TYPES, VERIFICATION
 from ...core.store import catalog
-from ...core.timeutil import utcnow
-from ..deps import admin_user, current_user, get_conn
-from ..schemas import MovieIn, TheaterIn, TheaterUpdate
+from ..deps import current_user, get_conn
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
 
 def movie_out(m: dict) -> dict:
-    return {k: m[k] for k in ("movie_no", "name", "source", "active", "name_verified", "first_special_seen_at",
-                              "last_showtime_date", "created_at")} | {"active": bool(m["active"]), "name_verified": bool(m["name_verified"])}
+    return {
+        "movie_no": m["movie_no"], "name": m["name"], "active": bool(m["active"]),
+        "special_types": json.loads(m["special_types"] or "[]"), "booking_rate": m["booking_rate"],
+        "needs_review": bool(m["needs_review"]), "source": m["source"], "last_synced_at": m["last_synced_at"],
+    }
 
 
 def theater_out(t: dict) -> dict:
     return {
-        "code": t["code"], "name": t["name"], "region": t["region"], "resp_site_no": t["resp_site_no"],
-        "name_verified": bool(t["name_verified"]), "code_mismatch": bool(t["code_mismatch"]),
-        "last_verified_at": t["last_verified_at"],
+        "code": t["code"], "name": t["name"], "region_cd": t["region_cd"], "region": t["region"],
+        "active": bool(t["active"]), "needs_review": bool(t["needs_review"]), "last_synced_at": t["last_synced_at"],
     }
 
 
 @router.get("/movies")
-def movies(q: str | None = None, include_inactive: bool = False, user=Depends(current_user), conn=Depends(get_conn)):
-    return [movie_out(m) for m in catalog.list_movies(conn, q=q, active_only=not include_inactive)]
-
-
-@router.post("/movies", status_code=201)
-def add_movie(body: MovieIn, user=Depends(current_user), conn=Depends(get_conn)):
-    with tx(conn):
-        m, created = catalog.add_movie(conn, body.movie_no, body.name, "manual", utcnow(), user["id"])
-    return {"created": created, "movie": movie_out(m)}
-
-
-@router.get("/theaters")
-def theaters(q: str | None = None, region: str | None = None, user=Depends(current_user), conn=Depends(get_conn)):
-    return [theater_out(t) for t in catalog.list_theaters(conn, q=q, region=region)]
+def movies(q: str | None = None, special: str | None = None, include_inactive: bool = False,
+           user=Depends(current_user), conn=Depends(get_conn)):
+    """영화 검색. special=IMAX 처럼 주면 CGV 특별관 목록에서 그 종류가 확인된 영화만."""
+    return [movie_out(m) for m in catalog.list_movies(conn, q=q, active_only=not include_inactive, special=special)]
 
 
 @router.get("/regions")
 def regions(user=Depends(current_user), conn=Depends(get_conn)):
-    out: dict[str, int] = {}
-    for t in catalog.list_theaters(conn):
-        key = t["region"] or "미분류"
-        out[key] = out.get(key, 0) + 1
-    return [{"region": k, "theaters": v} for k, v in sorted(out.items())]
+    return catalog.list_regions(conn)
 
 
-@router.post("/theaters", status_code=201)
-def add_theater(body: TheaterIn, user=Depends(current_user), conn=Depends(get_conn)):
-    with tx(conn):
-        t, created = catalog.add_theater(conn, body.code, body.name, body.region, utcnow(), user["id"])
-    return {"created": created, "theater": theater_out(t)}
-
-
-@router.patch("/theaters/{code}")
-def update_theater(code: str, body: TheaterUpdate, user=Depends(admin_user), conn=Depends(get_conn)):
-    if not catalog.get_theater(conn, code):
-        raise HTTPException(404, "없는 극장")
-    catalog.update_theater(conn, code, utcnow(), name=body.name, region=body.region)
-    return theater_out(catalog.get_theater(conn, code))
+@router.get("/theaters")
+def theaters(q: str | None = None, region: str | None = None, user=Depends(current_user), conn=Depends(get_conn)):
+    """region = 지역 코드(/catalog/regions의 code). q = 이름 검색."""
+    return [theater_out(t) for t in catalog.list_theaters(conn, q=q, region_cd=region)]
 
 
 @router.get("/theaters/{code}/screens")
 def screens(code: str, user=Depends(current_user), conn=Depends(get_conn)):
+    """회차 응답에서 확인된 이 극장의 상영관(번호·이름·종류)."""
     return catalog.list_screens(conn, code)
 
 
 @router.get("/screen-types")
 def screen_types(user=Depends(current_user)):
-    return [{"code": k, "label": v, "special": k in SPECIAL_TYPES} for k, v in SCREEN_TYPES.items()]
+    return [{"code": k, "label": v, "special": k in SPECIAL_TYPES, "verified": VERIFICATION[k][0],
+             "evidence": VERIFICATION[k][1]} for k, v in SCREEN_TYPES.items()]

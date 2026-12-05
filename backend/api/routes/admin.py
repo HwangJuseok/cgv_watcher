@@ -5,13 +5,11 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ...core.screens import SCREEN_TYPES
 from ...core.status import block_info
 from ...core.store import catalog, crawl, kv
 from ...core.store import events as ev_store
 from ...core.timeutil import utcnow
 from ..deps import admin_user, get_conn, get_settings
-from ..schemas import GradeConfirm
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -33,7 +31,15 @@ def stats(user=Depends(admin_user), conn=Depends(get_conn), settings=Depends(get
             "last_1h": crawl.metric_summary(conn, now - timedelta(hours=1)),
             "last_24h": crawl.metric_summary(conn, now - timedelta(hours=24)),
             "last_7d": crawl.metric_summary(conn, now - timedelta(days=7)),
+            "by_endpoint_24h": crawl.metric_by_endpoint(conn, now - timedelta(hours=24)),
         },
+        "catalog": {
+            "sync_times": list(settings.catalog_sync_times),
+            "baseline_at": kv.get(conn, "catalog_baseline_at"),
+            "fail_streak": kv.get(conn, "catalog_fail_streak", 0),
+            "recent_syncs": catalog.last_syncs(conn, 5),
+        },
+        "code_mismatch_targets": crawl.mismatched_targets(conn),
         "block": {"active": block_info(conn, now), "state": kv.get(conn, "cgv_block")},
         "targets": {"total": len(targets), "by_priority": by_pr},
         "events_24h": ev_store.event_counts(conn, now - timedelta(hours=24)),
@@ -46,12 +52,3 @@ def stats(user=Depends(admin_user), conn=Depends(get_conn), settings=Depends(get
 @router.get("/screen-grades")
 def grades(user=Depends(admin_user), conn=Depends(get_conn)):
     return catalog.list_grades(conn)
-
-
-@router.put("/screen-grades")
-def confirm(body: GradeConfirm, user=Depends(admin_user), conn=Depends(get_conn)):
-    if body.screen_type not in SCREEN_TYPES:
-        raise HTTPException(422, f"상영관 종류는 {', '.join(SCREEN_TYPES)} 중 하나")
-    if not catalog.confirm_grade(conn, body.grade_cd, body.movknd, body.screen_type, utcnow()):
-        raise HTTPException(404, "아직 응답에서 본 적 없는 (등급 코드, 포맷) 조합입니다")
-    return {"ok": True}

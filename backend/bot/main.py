@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 from datetime import timedelta
 
@@ -34,7 +35,8 @@ log = logging.getLogger("cgv.bot")
 
 PAGE = 8
 LEGACY_BUTTON_TEXT = "🎬 새로운 예매 알림 설정"  # 이전 봇의 하단 버튼. 누르면 새 위저드로 안내
-STATE_LABEL = {"watching": "🔎 감시 중", "partial_open": "🟢 일부 오픈", "expired": "⌛ 만료", "paused": "⏸ 일시 중지", "blocked": "⛔ 차단 대기"}
+STATE_LABEL = {"watching": "🔎 감시 중", "partial_open": "🟢 일부 오픈", "expired": "⌛ 만료", "paused": "⏸ 일시 중지",
+               "blocked": "⛔ 차단 대기", "needs_review": "⚠️ 확인 필요", "code_mismatch": "⚠️ 코드 불일치"}
 TIME_PRESETS = [None, "1200", "1500", "1800", "2000"]
 
 
@@ -111,6 +113,8 @@ def format_rule(v: dict, s) -> str:
     ]
     if v["expired_reason"]:
         lines.append(f"사유: {v['expired_reason']}")
+    for wn in v["warnings"][:5]:
+        lines.append(f"  ⚠️ {wn['message']}")
     for o in v["open"][:5]:
         times = ", ".join(f"{x['start_tm'][:2]}:{x['start_tm'][2:]}" for x in o["showtimes"])
         lines.append(f"  🟢 {fmt_date_ko(parse_ymd(o['scn_date']))} {label(o['screen_type'])} {times}")
@@ -167,7 +171,7 @@ async def on_delete_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 # ── 규칙 만들기 위저드 ──
 
 def _new_wiz() -> dict:
-    return {"step": "mv", "page": 0, "movies": [], "all_new": False, "theaters": [], "screens": [],
+    return {"step": "mv", "page": 0, "q": None, "region": None, "movies": [], "all_new": False, "theaters": [], "screens": [],
             "date_kind": None, "dates": [], "weekdays": [], "start": None, "end": None, "time_from": None, "notify": "once"}
 
 
@@ -176,6 +180,21 @@ async def cmd_new(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     ctx.user_data["wiz"] = _new_wiz()
     text, kb = render(ctx)
     await update.effective_message.reply_text(text, reply_markup=kb)
+
+
+async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """위저드의 영화·극장 단계에서 보낸 글자는 이름 검색으로 쓴다."""
+    w = ctx.user_data.get("wiz")
+    text = (update.effective_message.text or "").strip()
+    if text == LEGACY_BUTTON_TEXT:
+        await on_legacy_text(update, ctx)
+        return
+    if not w or w["step"] not in ("mv", "th") or not text:
+        await update.effective_message.reply_text("/new 로 감시 규칙을 만들 수 있습니다. /help 로 명령을 볼 수 있습니다.")
+        return
+    w["q"], w["page"] = text[:30], 0
+    body, kb = render(ctx)
+    await update.effective_message.reply_text(body, reply_markup=kb)
 
 
 async def on_legacy_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -190,14 +209,16 @@ def _toggle(lst: list, v):
         lst.append(v)
 
 
-def _paged(items: list[tuple[str, str]], selected: list, page: int, prefix: str) -> list[list[B]]:
-    start = page * PAGE
-    rows = [[B(("✅ " if key in selected else "") + text, callback_data=f"w|{prefix}|{key}")] for key, text in items[start:start + PAGE]]
+def _paged(items: list[tuple[str, str]], selected: list, page: int, prefix: str, cols: int = 1) -> list[list[B]]:
+    size = 20 if cols > 1 else PAGE  # 영화 8개(1열, 이름이 길다), 극장 20개(2열)
+    start = page * size
+    btns = [B(("✅ " if key in selected else "") + text, callback_data=f"w|{prefix}|{key}") for key, text in items[start:start + size]]
+    rows = [btns[i:i + cols] for i in range(0, len(btns), cols)]
     nav = []
     if page > 0:
         nav.append(B("◀ 이전", callback_data="w|pg|-1"))
-    if start + PAGE < len(items):
-        nav.append(B("다음 ▶", callback_data="w|pg|1"))
+    if start + size < len(items):
+        nav.append(B(f"다음 ▶ ({page + 2}/{(len(items) + size - 1) // size})", callback_data="w|pg|1"))
     if nav:
         rows.append(nav)
     return rows
@@ -225,25 +246,59 @@ def render(ctx) -> tuple[str, InlineKeyboardMarkup]:
     days = [today + timedelta(days=i) for i in range(s.horizon_days)]
 
     if step == "mv":
-        movies = catalog.list_movies(conn, active_only=True)
-        kb = [[B(("✅ " if w["all_new"] else "") + "✨ 새로 등록되는 특별관 영화 전부", callback_data="w|an|")]]
-        kb += _paged([(m["movie_no"], m["name"]) for m in movies], w["movies"], w["page"], "mv")
+        movies = catalog.list_movies(conn, active_only=True, q=w["q"])
+        kb = [] if w["q"] else [[B(("✅ " if w["all_new"] else "") + "✨ 새로 등록되는 특별관 영화 전부", callback_data="w|an|")]]
+        items = []
+        for m in movies:
+            sp = json.loads(m["special_types"] or "[]")
+            items.append((m["movie_no"], m["name"] + (f" · {'/'.join(label(x) for x in sp)}" if sp else "")))
+        kb += _paged(items, w["movies"], w["page"], "mv")
+        if w["q"]:
+            kb.append([B(f"🔍 '{w['q']}' 검색 해제", callback_data="w|qx|")])
         if w["movies"] or w["all_new"]:
-            kb.append([B("다음 단계 ➡️", callback_data="w|go|th")])
+            kb.append([B(f"다음 단계 ➡️ (선택 {len(w['movies'])}편{' + 새 특별관 영화' if w['all_new'] else ''})",
+                         callback_data="w|go|th")])
         kb.append(cancel)
-        hint = "" if movies else "\n(카탈로그에 영화가 없습니다. 웹·앱 또는 API로 영화를 먼저 추가하세요.)"
-        return "1/6 🎬 영화를 고르세요 (여러 개 가능)" + hint, InlineKeyboardMarkup(kb)
+        if not catalog.last_successful_sync(conn):
+            hint = "\n(아직 CGV 영화 목록을 받아오지 못했습니다. worker의 카탈로그 동기화가 끝난 뒤 다시 시도하세요.)"
+        elif w["q"] and not movies:
+            hint = f"\n'{w['q']}'와 맞는 상영 중인 영화가 없습니다."
+        else:
+            hint = "\n이름으로 찾으려면 영화 이름을 메시지로 보내세요."
+        return "1/6 🎬 영화를 고르세요 (여러 개 가능, 예매율 순)" + hint, InlineKeyboardMarkup(kb)
 
     if step == "th":
-        ths = catalog.list_theaters(conn)
-        items = [(t["code"], (f"[{t['region']}] " if t["region"] else "") + f"{t['name']} ({t['code']})") for t in ths]
-        kb = _paged(items, w["theaters"], w["page"], "th")
         nav = [B("⬅️ 이전 단계", callback_data="w|go|mv")]
         if w["theaters"]:
-            nav.append(B("다음 단계 ➡️", callback_data="w|go|sc"))
+            nav.append(B(f"다음 단계 ➡️ (선택 {len(w['theaters'])}곳)", callback_data="w|go|sc"))
+        if w["q"] or w["region"]:
+            ths = catalog.list_theaters(conn, q=w["q"], region_cd=None if w["q"] else w["region"])
+            items = [(t["code"], (f"[{t['region']}] " if w["q"] and t["region"] else "") + t["name"]) for t in ths]
+            kb = _paged(items, w["theaters"], w["page"], "th", cols=2)
+            kb.append([B("🔍 검색 해제" if w["q"] else "◀ 지역 목록", callback_data="w|qx|" if w["q"] else "w|rg|")])
+            title = f"'{w['q']}' 검색 결과" if w["q"] else next(
+                (r["name"] for r in catalog.list_regions(conn) if r["code"] == w["region"]), "")
+            text = f"2/6 🏢 극장을 고르세요 — {title} (여러 개 가능, 다른 지역도 이어서 고를 수 있음)"
+            if not ths:
+                text += "\n맞는 극장이 없습니다."
+        else:
+            regs = catalog.list_regions(conn)
+            kb, row = [], []
+            for r in regs:
+                row.append(B(f"{r['name']} ({r['theaters']})", callback_data=f"w|rg|{r['code']}"))
+                if len(row) == 3:
+                    kb.append(row)
+                    row = []
+            if row:
+                kb.append(row)
+            text = "2/6 🏢 지역을 고르세요. 극장 이름을 메시지로 보내면 바로 검색합니다."
+            if not regs:
+                text += "\n(아직 CGV 극장 목록을 받아오지 못했습니다. 카탈로그 동기화 후 다시 시도하세요.)"
+        if w["theaters"]:
+            names = catalog.theaters_by_code(conn)
+            text += "\n선택: " + ", ".join(names.get(c, {}).get("name", c) for c in w["theaters"])
         kb += [nav, cancel]
-        hint = "" if ths else "\n(카탈로그에 극장이 없습니다. 웹·앱 또는 API로 먼저 추가하세요.)"
-        return "2/6 🏢 극장을 고르세요 (여러 개 가능)" + hint, InlineKeyboardMarkup(kb)
+        return text, InlineKeyboardMarkup(kb)
 
     if step == "sc":
         kb, row = [], []
@@ -311,7 +366,7 @@ def render(ctx) -> tuple[str, InlineKeyboardMarkup]:
 
     if step == "cf":
         movies = catalog.movies_by_no(conn)
-        theaters = {t["code"]: t["name"] for t in catalog.list_theaters(conn)}
+        theaters = {c: t["name"] for c, t in catalog.theaters_by_code(conn).items()}
         mv = "새로 등록되는 특별관 영화 전부" if w["all_new"] else ", ".join(movies.get(m, {}).get("name", m) for m in w["movies"])
         text = "\n".join([
             "이대로 저장할까요?",
@@ -364,7 +419,13 @@ async def on_wizard_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
 
     if action == "go":
-        w["step"], w["page"] = arg, 0
+        w["step"], w["page"], w["q"] = arg, 0, None
+        if arg == "th":
+            w["region"] = None
+    elif action == "rg":
+        w["region"], w["page"] = (arg or None), 0
+    elif action == "qx":
+        w["q"], w["page"] = None, 0
     elif action == "pg":
         w["page"] = max(0, w["page"] + int(arg))
     elif action == "an":
@@ -411,7 +472,7 @@ def build_app(settings) -> Application:
     app.add_handler(CommandHandler("link", cmd_link))
     app.add_handler(CallbackQueryHandler(on_wizard_cb, pattern=r"^w\|"))
     app.add_handler(CallbackQueryHandler(on_delete_cb, pattern=r"^del(ok|no)?\|"))
-    app.add_handler(MessageHandler(filters.Text([LEGACY_BUTTON_TEXT]), on_legacy_text))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     app.add_error_handler(on_error)
 
     async def post_init(a: Application):
