@@ -1,0 +1,67 @@
+/* 자동 생성 파일: design/tokens.json을 고친 뒤 npm run tokens. 직접 고치지 말 것. */
+:root {
+  color-scheme: light dark;
+  --ground: #EEF1EC;
+  --surface: #F8FAF7;
+  --ink: #18211E;
+  --ink-2: #4E5D57;
+  --hairline: #D5DDD8;
+  --shell: #2D5B53;
+  --shell-ink: #F3F6F2;
+  --select: #2D5B53;
+  --on-select: #FFFFFF;
+  --open: #B65008;
+  --on-open: #FFFFFF;
+  --open-text: #A8480A;
+  --listed: #6F857C;
+  --wait: #7D8E87;
+  --danger: #B3261E;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 2.5rem;
+  --font-title: 2.125rem;
+  --weight-title: 700;
+  --font-time-lg: 2.5rem;
+  --weight-time-lg: 700;
+  --font-time: 1.75rem;
+  --weight-time: 700;
+  --font-heading: 1.125rem;
+  --weight-heading: 650;
+  --font-body: 1.0625rem;
+  --weight-body: 400;
+  --font-sub: 0.875rem;
+  --weight-sub: 400;
+  --font-cell: 0.8125rem;
+  --weight-cell: 700;
+  --font-min: 0.6875rem;
+  --weight-min: 400;
+  --radius-cell: 8px;
+  --radius-chip: 999px;
+  --radius-sheet: 14px;
+  --motion-fast-ms: 150ms;
+  --motion-base-ms: 200ms;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #111715;
+    --surface: #18201D;
+    --ink: #E7EEEA;
+    --ink-2: #9DB0A8;
+    --hairline: #26312D;
+    --shell: #1B3A35;
+    --shell-ink: #E7EEEA;
+    --select: #7FC2B3;
+    --on-select: #0E1F1B;
+    --open: #FF9F43;
+    --on-open: #1A1206;
+    --open-text: #FFB067;
+    --listed: #6A837B;
+    --wait: #6B7F78;
+    --danger: #F2948C;
+  }
+}
