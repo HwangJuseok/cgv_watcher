@@ -7,7 +7,6 @@ state:
   paused        일시 중지
   blocked       CGV 차단 백오프 중이라 조회를 멈춘 상태
   needs_review  이관된 규칙인데 영화·극장 코드가 CGV 목록과 맞지 않아 확인이 필요함(감시하지 않음)
-  code_mismatch 일부 조회 대상에서 요청한 극장이 아닌 다른 극장 회차만 돌아옴(warnings 참고)
 """
 from __future__ import annotations
 
@@ -46,15 +45,7 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
 
     keys = [(m, t, d) for m in mv for t in rule.theaters for d in dates]
     last_checked = crawl.target_last_checked(conn, keys)
-    key_set = set(keys)
-    mismatches = [r for r in crawl.mismatched_targets(conn) if (r["movie_no"], r["theater_code"], r["scn_date"]) in key_set]
     warnings = []
-    for r in mismatches:
-        warnings.append({"type": "code_mismatch", "movie_no": r["movie_no"], "theater_code": r["theater_code"],
-                         "scn_date": r["scn_date"],
-                         "message": f"{movies.get(r['movie_no'], {}).get('name', r['movie_no'])} / "
-                                    f"{theaters.get(r['theater_code'], {}).get('name', r['theater_code'])}: "
-                                    f"요청한 극장이 아닌 {r['site_mismatch']} 회차만 응답됨"})
     for code in rule.theaters:
         t = theaters.get(code)
         if not t or t["needs_review"] or not t["active"]:
@@ -76,8 +67,6 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
         state = "blocked"
     elif groups:
         state = "partial_open"
-    elif mismatches:
-        state = "code_mismatch"
     else:
         state = "watching"
 

@@ -36,7 +36,7 @@ log = logging.getLogger("cgv.bot")
 PAGE = 8
 LEGACY_BUTTON_TEXT = "🎬 새로운 예매 알림 설정"  # 이전 봇의 하단 버튼. 누르면 새 위저드로 안내
 STATE_LABEL = {"watching": "🔎 감시 중", "partial_open": "🟢 일부 오픈", "expired": "⌛ 만료", "paused": "⏸ 일시 중지",
-               "blocked": "⛔ 차단 대기", "needs_review": "⚠️ 확인 필요", "code_mismatch": "⚠️ 코드 불일치"}
+               "blocked": "⛔ 차단 대기", "needs_review": "⚠️ 확인 필요"}
 TIME_PRESETS = [None, "1200", "1500", "1800", "2000"]
 
 

@@ -1,4 +1,6 @@
-"""엔진 통합: 감지 → 이벤트 → 매칭 → 알림, 재시작 후 중복 방지, 응답 극장 불일치, once/every."""
+"""엔진 통합: 감지 → 이벤트 → 매칭 → 알림, 재시작 후 중복 방지, 다른 극장 회차 처리, once/every."""
+from datetime import timedelta
+
 from backend.core.db import open_db
 from backend.core.store import catalog, crawl
 from backend.core.store import events as ev_store
@@ -102,37 +104,39 @@ async def test_once_vs_every(conn, settings, clock, fake_cgv, alerter):
     assert per_user == {u1["id"]: 1, u2["id"]: 2}
 
 
-async def test_response_theater_mismatch_marked_not_renamed(conn, settings, clock, fake_cgv, alerter):
-    """실제 사례: 오디세이를 0013(용산아이파크몰)으로 조회하면 P013(씨네드쉐프 용산) 회차만 온다.
-    다른 극장 회차는 버리고, 극장 이름·코드는 그대로 두고, 이 조회 대상을 '코드 불일치'로 표시·알린다."""
+async def test_odyssey_yongsan_waits_then_imax_opens(conn, settings, clock, fake_cgv, alerter):
+    """오디세이×용산아이파크몰(0013): 처음엔 P013(씨네드쉐프 용산) 회차만 온다 = 아직 0013 회차 없음(정상 대기).
+    다른 극장 회차는 버리고, 규칙은 '감시 중', 관리자 경고 없음. 나중에 0013 IMAX 회차가 생기면 opened."""
     from backend.core.status import rule_view
     seed_catalog(conn)
     u = seed_user(conn)
-    rule = make_rule(conn, u["id"], screen_types=["TEMPUR", "IMAX"], notify_mode="every")
-    fake_cgv.queue(KEY, ok(load_fixture("searchSchByMov_odyssey_0013_20261206_2d_only.json")), ok(odyssey_payload(**IMAX)))
+    rule = make_rule(conn, u["id"], screen_types=["IMAX"])
+    p013_only = load_fixture("searchSchByMov_odyssey_0013_20261206_2d_only.json")
+    fake_cgv.queue(KEY, ok(p013_only), ok(p013_only), ok(odyssey_payload(**IMAX)))
     eng = Engine(conn, settings, fake_cgv, alerter, clock=clock)
-    r = (await run_until_polled(eng, clock))[0]
-    assert r["outcome"] == "ok" and r["showtimes"] == 0 and r["events"] == 0
-    assert r["site_mismatch"] == "P013 씨네드쉐프 용산"
 
-    t = catalog.get_theater(conn, "0013")
-    assert t["name"] == "용산아이파크몰" and t["source"] == "cgv"  # CGV 목록 이름 그대로
-    assert crawl.get_target(conn, KEY)["site_mismatch"] == "P013 씨네드쉐프 용산"
-    assert conn.execute("SELECT COUNT(*) FROM schedule_snapshots").fetchone()[0] == 0
-    assert notif_count(conn) == 0
-    assert [k for k, _ in alerter.sent] == ["mismatch:30001323:0013"]
-    v = rule_view(conn, rule, settings, clock())
-    assert v["state"] == "code_mismatch" and "P013 씨네드쉐프 용산" in v["warnings"][0]["message"]
+    for _ in range(2):  # 두 번 연속 P013 회차만
+        r = (await run_until_polled(eng, clock))[0]
+        assert r["outcome"] == "ok" and r["showtimes"] == 0 and r["events"] == 0
+        assert r["other_site_only"] == "P013 씨네드쉐프 용산"
+        assert rule_view(conn, rule, settings, clock())["state"] == "watching"
+        clock.advance(seconds=settings.interval_max_sec + 1)
+    assert alerter.sent == []  # 정상 대기 상태라 경고 없음
+    assert catalog.get_theater(conn, "0013")["name"] == "용산아이파크몰"  # 이름·코드 그대로
+    assert conn.execute("SELECT COUNT(*) FROM schedule_snapshots").fetchone()[0] == 0  # P013 회차는 기록 안 함
+    assert (await eng.maintenance(clock()))["theater_alerts"] == 0
 
-    # 같은 극장 회차가 오면 표시가 지워지고 정상 감지
-    clock.advance(seconds=settings.interval_max_sec + 1)
+    # 0013 IMAX 회차가 생김 → 진짜 오픈(첫 조회가 아니므로 initial=False)
     r = (await run_until_polled(eng, clock))[0]
-    assert r["site_mismatch"] is None and r["events"] == 1
-    assert crawl.get_target(conn, KEY)["site_mismatch"] is None
+    assert r["events"] == 1 and r["notifications"] == 1 and r["other_site_only"] is None
+    ev = ev_store.find_event(conn, "opened:30001323:0013:20261206:IMAX")
+    assert ev and ev["payload"]["initial"] is False
     assert rule_view(conn, rule, settings, clock())["state"] == "partial_open"
+    assert crawl.get_target(conn, KEY)["site_mismatch"] is None
+    assert alerter.sent == []
 
 
-async def test_mixed_site_rows_are_dropped(conn, settings, clock, fake_cgv, alerter):
+async def test_mixed_site_rows_are_dropped_silently(conn, settings, clock, fake_cgv, alerter):
     seed_catalog(conn)
     u = seed_user(conn)
     make_rule(conn, u["id"], screen_types=["IMAX", "TEMPUR"], notify_mode="every")
@@ -142,10 +146,24 @@ async def test_mixed_site_rows_are_dropped(conn, settings, clock, fake_cgv, aler
     fake_cgv.queue(KEY, ok(mixed))
     eng = Engine(conn, settings, fake_cgv, alerter, clock=clock)
     r = (await run_until_polled(eng, clock))[0]
-    assert r["showtimes"] == 2 and r["site_mismatch"] is None
+    assert r["showtimes"] == 2 and r["other_site_only"] is None
     types = {x[0] for x in conn.execute("SELECT screen_type FROM schedule_snapshots")}
     assert types == {"IMAX"}  # P013의 TEMPUR 회차는 0013 것으로 기록되지 않음
-    assert any(k == "mixedsite:30001323:0013" for k, _ in alerter.sent)
+    assert alerter.sent == []
+
+
+async def test_admin_alert_only_for_missing_or_inactive_theater(conn, settings, clock, fake_cgv, alerter):
+    seed_catalog(conn)
+    u = seed_user(conn)
+    make_rule(conn, u["id"], theaters=["0013", "0059"])
+    eng = Engine(conn, settings, fake_cgv, alerter, clock=clock)
+    assert (await eng.maintenance(clock()))["theater_alerts"] == 0
+    conn.execute("UPDATE theaters SET active = 0 WHERE code = '0059'")  # CGV 목록에서 빠짐
+    assert (await eng.maintenance(clock()))["theater_alerts"] == 1
+    assert [k for k, _ in alerter.sent] == ["theater_missing:0059"]
+    assert "비활성" in alerter.sent[0][1] and "#" in alerter.sent[0][1]
+    await eng.maintenance(clock() + timedelta(hours=1))
+    assert len(alerter.sent) == 1  # 하루 1회로 제한
 
 
 async def test_unclassifiable_screen_alerts_admin(conn, settings, clock, fake_cgv, alerter):

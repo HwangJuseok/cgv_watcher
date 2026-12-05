@@ -223,32 +223,20 @@ class Engine:
         return summary
 
     def _filter_site(self, key, parsed, target_row: dict, alerts: list) -> tuple[list, str | None]:
-        """요청한 극장의 회차만 남긴다. (남은 회차, 응답 극장 불일치 설명 또는 None)
+        """요청한 극장의 회차만 남긴다. (남은 회차, 다른 극장 회차만 왔을 때 그 극장 설명 또는 None)
 
-        실제 사례: 오디세이를 siteNo=0013(용산아이파크몰)으로 조회하면 P013(씨네드쉐프 용산) 회차만 돌아왔다.
-        CGV 극장 목록에는 0013과 P013이 별개 극장으로 있으므로, 다른 극장 회차는 버리고(이름·코드를 바꾸지 않음)
-        이 조회 대상을 '코드 불일치'로 표시한 뒤 관리자에게 알린다. 같은 극장 회차가 다시 오면 표시를 지운다.
+        실제 사례: 오디세이를 siteNo=0013(용산아이파크몰)으로 조회하면 P013(씨네드쉐프 용산) 회차만 돌아온다.
+        0013은 CGV 극장 목록상 올바른 코드이고 P013은 별개 극장이므로, 이것은 "아직 용산아이파크몰 회차가 없음"이라는
+        정상 대기 상태다. 다른 극장 회차는 버리고(이름·코드를 바꾸지 않음) 규칙은 계속 감시 중으로 둔다.
+        관리자 경고는 보내지 않는다(경고는 극장이 카탈로그에 없거나 비활성일 때만, maintenance 참고).
+        반환하는 설명은 관리자 통계의 참고 정보로만 기록한다.
         """
-        m, th, d = key
+        th = key[1]
         mine = [s for s in parsed.showtimes if s.site_no == th]
         others = {s.site_no: s.site_name for s in parsed.showtimes if s.site_no != th}
-        if not others:
-            return mine, None
-        desc = ", ".join(f"{no} {nm}" for no, nm in sorted(others.items()))
-        theater = catalog.get_theater(self.conn, th)
-        movie = catalog.get_movie(self.conn, m)
-        tname = theater["name"] if theater else th
-        mname = movie["name"] if movie else m
-        dropped = len(parsed.showtimes) - len(mine)
-        if mine:
-            alerts.append((f"mixedsite:{m}:{th}", f"{mname} / {tname}({th}) {d} 응답에 다른 극장({desc}) 회차 {dropped}건이 "
-                           "섞여 있어 제외했습니다."))
-            return mine, None
-        if not target_row.get("site_mismatch"):
-            alerts.append((f"mismatch:{m}:{th}", f"코드 불일치: {mname}을(를) {tname}({th})로 조회했는데 응답은 {desc} 회차뿐입니다 "
-                           f"({d}, {dropped}건). 다른 극장 회차는 버렸고 극장 이름은 바꾸지 않았습니다. "
-                           "이 조합은 '코드 불일치'로 표시됩니다."))
-        return [], desc
+        if others and not mine:
+            return [], ", ".join(f"{no} {nm}" for no, nm in sorted(others.items()))
+        return mine, None
 
     def _apply_schedule(self, key, target_row, showtimes, mismatch, result, now, today, alerts) -> dict:
         """트랜잭션 안에서 호출된다. 스냅샷 비교 → 이벤트 → 매칭 → 대상 상태 갱신."""
@@ -316,7 +304,7 @@ class Engine:
         if new_events:
             self._rules_sig = None  # 열린 조합이 생기면 계획(제외 대상)이 바뀔 수 있다
         return {"events": len(new_events), "notifications": n_notif, "showtimes": len(showtimes),
-                "changed": result_diff.changed, "priority": pr, "interval": interval, "site_mismatch": mismatch}
+                "changed": result_diff.changed, "priority": pr, "interval": interval, "other_site_only": mismatch}
 
     def _error_delay(self, interval: int, errors: int) -> int:
         if errors <= 0:
@@ -374,7 +362,23 @@ class Engine:
                                                                    only_rule=rule, extra_detail={"already_open": True})
                 rule_store.mark_initial_checked(self.conn, rule.id, now)
 
-            # 3) 규칙 만료: 날짜가 모두 지남 / 고른 영화가 모두 상영 종료
+            # 3) 활성 규칙이 고른 극장이 카탈로그에 없거나 비활성 → 관리자 경고(하루 1회)
+            theaters = catalog.theaters_by_code(self.conn)
+            bad_theaters: dict[str, list[int]] = {}
+            for rule in rules:
+                for code in rule.theaters:
+                    t = theaters.get(code)
+                    if not t or not t["active"] or t["needs_review"]:
+                        bad_theaters.setdefault(code, []).append(rule.id)
+            theater_alerts = [
+                (f"theater_missing:{code}",
+                 f"극장 {code}({theaters[code]['name'] if code in theaters else '이름 없음'})이(가) CGV 극장 목록에 "
+                 f"{'없습니다' if code not in theaters or theaters[code]['needs_review'] else '더 이상 없습니다(비활성)'}. "
+                 f"이 극장은 조회하지 않습니다. 규칙 {', '.join(f'#{i}' for i in ids)}을(를) 확인해 주세요.")
+                for code, ids in sorted(bad_theaters.items())
+            ]
+
+            # 4) 규칙 만료: 날짜가 모두 지남 / 고른 영화가 모두 상영 종료
             for rule in rules:
                 reason = None
                 if is_expired(rule.date_cond, today):
@@ -396,6 +400,9 @@ class Engine:
                 out["expired"] += 1
 
 
+        for key, text in theater_alerts:
+            await self.alerter.alert(self.conn, key, text, now, throttle_sec=24 * 3600)
+        out["theater_alerts"] = len(theater_alerts)
         if out["expired"] or out["initial"]:
             self._rules_sig = None
         return out

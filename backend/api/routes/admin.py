@@ -39,7 +39,8 @@ def stats(user=Depends(admin_user), conn=Depends(get_conn), settings=Depends(get
             "fail_streak": kv.get(conn, "catalog_fail_streak", 0),
             "recent_syncs": catalog.last_syncs(conn, 5),
         },
-        "code_mismatch_targets": crawl.mismatched_targets(conn),
+        # 참고: 요청 극장 회차는 없고 다른 극장 회차만 온 조회 대상(정상 대기 상태, 경고 아님)
+        "other_site_only_targets": crawl.mismatched_targets(conn),
         "block": {"active": block_info(conn, now), "state": kv.get(conn, "cgv_block")},
         "targets": {"total": len(targets), "by_priority": by_pr},
         "events_24h": ev_store.event_counts(conn, now - timedelta(hours=24)),
