@@ -33,7 +33,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     dist = Path(settings.web_dist_dir)
     if dist.is_dir():
-        app.mount("/", StaticFiles(directory=dist, html=True), name="web")
+        from fastapi.responses import FileResponse
+
+        app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            """웹 앱: 실제 파일이면 그대로, 아니면 index.html(클라이언트 라우팅). /api 는 위 라우터가 먼저 받는다."""
+            if path.startswith("api/"):
+                from fastapi import HTTPException
+
+                raise HTTPException(404)
+            f = (dist / path).resolve()
+            if path and f.is_file() and dist.resolve() in f.parents:
+                headers = {"Cache-Control": "no-cache"} if f.name in ("sw.js", "manifest.webmanifest") else None
+                return FileResponse(f, headers=headers)
+            return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
     else:
         logging.getLogger("cgv.api").info("웹 빌드(%s)가 없어 정적 파일 서빙은 생략", dist)
     return app

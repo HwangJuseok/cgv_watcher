@@ -181,3 +181,29 @@ def test_admin_follows_current_settings(settings, conn):
     _, h = login(c, conn, "999", admin=True)
     assert c.get("/api/v1/admin/stats", headers=h).status_code == 403
     assert c.get("/api/v1/auth/me", headers=h).json()["is_admin"] is False
+
+
+def test_rule_days_for_week_strip(client, conn):
+    """규칙 응답의 days: 이번 주 월요일부터 주 단위, 지난 날·감시 안 함·대기 구분."""
+    _, h = login(client, conn)
+    r = client.post("/api/v1/rules", json={**RULE, "date_cond": {"kind": "weekends"}}, headers=h).json()
+    days = r["days"]
+    assert len(days) % 7 == 0 and days[0]["weekday"] == "월" and len(days) >= 21
+    states = {d["state"] for d in days}
+    assert {"unwatched", "wait"} <= states and sum(d["today"] for d in days) == 1
+    for d in days:
+        if d["state"] == "wait":
+            assert d["weekday"] in ("토", "일")
+
+
+def test_spa_fallback_serves_index(settings, conn, tmp_path):
+    from dataclasses import replace
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>웹</title>")
+    (dist / "sw.js").write_text("// sw")
+    c = TestClient(create_app(replace(settings, web_dist_dir=str(dist))))
+    assert "웹" in c.get("/rules/new").text
+    assert c.get("/sw.js").headers["cache-control"] == "no-cache"
+    assert c.get("/api/v1/nope").status_code == 404
+    assert c.get("/api/v1/rules").status_code == 401

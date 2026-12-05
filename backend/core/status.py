@@ -70,9 +70,12 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
     else:
         state = "watching"
 
+    days = _day_states(conn, rule, mv, today, dates, groups, now, settings)
+
     return {
         **rule.to_dict(),
         "state": state,
+        "days": days,
         "date_desc": describe(rule.date_cond),
         "movie_names": [movies.get(m, {}).get("name", m) for m in rule.movies],
         "theater_names": [theaters.get(t, {}).get("name", t) for t in rule.theaters],
@@ -88,3 +91,52 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
             for (m, t, d, s), rs in sorted(groups.items())
         ],
     }
+
+
+WEEKDAY_KO = "월화수목금토일"
+
+
+def _day_states(conn, rule: Rule, movies_watched: list[str], today, watching: list[str], groups: dict, now,
+                settings) -> list[dict]:
+    """주간 예보 띠용 날짜 상태. 이번 주 월요일부터 감시 기간이 끝나는 주의 일요일까지(3~4주).
+
+    state: past(지난 날) / unwatched(이 규칙이 보지 않는 날) / open(조건에 맞는 열린 회차 있음)
+           / listed(일정은 공개됐지만 원하는 상영관은 아직) / wait(아직 일정 없음)
+    """
+    from datetime import timedelta
+
+    from .store import signal as sig_store
+    from .timeutil import parse_ymd
+
+    start = today - timedelta(days=today.weekday())
+    last = today + timedelta(days=settings.horizon_days - 1)
+    end = last + timedelta(days=6 - last.weekday())
+    watch = set(watching)
+    with_sched = crawl.dates_with_schedule(conn)
+    listed: set[str] = set()
+    for (m, t), r in sig_store.pairs(conn).items():
+        if m in movies_watched and t in rule.theaters and r["status"] == "ok":
+            mixed = r.get("mixed_until") and from_iso(r["mixed_until"]) > now
+            if not mixed:
+                listed |= r["dates"]
+    open_by_date: dict[str, int] = {}
+    for (m, t, d, s_), rs in groups.items():
+        open_by_date[d] = open_by_date.get(d, 0) + len(rs)
+    out = []
+    d = start
+    while d <= end:
+        key = ymd(d)
+        if d < today:
+            st = "past"
+        elif key not in watch:
+            st = "unwatched"
+        elif key in open_by_date:
+            st = "open"
+        elif key in listed or any((m, t, key) in with_sched for m in movies_watched for t in rule.theaters):
+            st = "listed"
+        else:
+            st = "wait"
+        out.append({"date": key, "weekday": WEEKDAY_KO[d.weekday()], "state": st, "open_count": open_by_date.get(key, 0),
+                    "today": d == today})
+        d += timedelta(days=1)
+    return out
