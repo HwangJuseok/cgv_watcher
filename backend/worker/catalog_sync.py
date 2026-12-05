@@ -4,7 +4,10 @@
   1. GET /api/v1/booking/searchRegnList?coCd=A420                                 지역 + 극장 목록
   2. GET /api/v1/booking/searchAtktTopPostrList?coCd=A420&movNm=&div=&attrCd=     전체 영화 목록
   3. 같은 요청에 div=CUST_EXPO_MOVTYP_CD, attrCd=04/08/03/06                      IMAX/SCREENX/4DX/DOLBY 상영 영화
-  → 동기화 1회 = 요청 6건. 하루 1~2회(CATALOG_SYNC_TIMES), 시도 사이 최소 CATALOG_MIN_GAP_HOURS.
+  4. GET /api/v1/booking/searchSiteScnscYmdListByMov?coCd=A420&movNo=…&siteNo=…   활성 규칙의 (영화, 극장)별 예매 가능 날짜
+  → 동기화 1회 = 요청 6건 + 감시 중인 (영화, 극장) 쌍 수(최대 DATE_LIST_MAX_PAIRS).
+    하루 1~2회(CATALOG_SYNC_TIMES), 시도 사이 최소 CATALOG_MIN_GAP_HOURS.
+- 4번은 1~3번을 반영한 뒤에 따로 돈다. 일부가 실패해도 카탈로그는 유지되고, 그 쌍은 이전 날짜 정보를 쓴다.
 
 - 요청은 회차 조회와 같은 RateLimiter·차단 백오프를 따른다.
 - 하나라도 실패하면 이번 동기화 전체를 버리고 마지막 성공 데이터를 그대로 쓴다. 2회 연속 실패하면 관리자 경고.
@@ -13,11 +16,13 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 from datetime import datetime, timedelta
 
 from ..core import matcher
-from ..core.cgv.catalog_parser import parse_movies, parse_regions
+from ..core import planner
+from ..core.cgv.catalog_parser import parse_dates, parse_movies, parse_regions
 from ..core.cgv.client import Outcome
 from ..core.cgv.parser import ParseError
 from ..core.db import tx
@@ -133,10 +138,55 @@ async def run(engine, now: datetime | None = None) -> dict:
             movies_map = catalog.movies_by_no(conn)
             for eid in new_events:
                 matcher.match_event(conn, ev_store.get_event(conn, eid), rules, movies_map, s, finished)
+    detail["date_lists"] = await _sync_dates(engine, request)
+    with tx(conn):
+        conn.execute("UPDATE catalog_syncs SET detail = ? WHERE id = (SELECT MAX(id) FROM catalog_syncs)",
+                     (json.dumps(detail, ensure_ascii=False),))
     log.info("카탈로그 동기화 완료: 지역 %d, 극장 %d(추가 %d, 비활성 %d), 영화 %d(추가 %d, 비활성 %d), 새 특별관 영화 %d%s",
              len(regions), len(theaters), len(t_res["added"]), len(t_res["deactivated"]), len(all_items),
              len(m_res["added"]), len(m_res["deactivated"]), len(new_events), " (기준선)" if baseline is None else "")
     return {"ok": True, **detail}
+
+
+def watched_pairs(conn, settings) -> list[tuple[str, str]]:
+    """활성 규칙이 실제로 조회하는 (영화, 극장) 쌍."""
+    rules = rule_store.list_active(conn)
+    movies = catalog.movies_by_no(conn)
+    theaters = catalog.theaters_by_code(conn)
+    baseline = kv.get(conn, "catalog_baseline_at")
+    pairs = set()
+    for r in rules:
+        for m in planner.rule_movies(r, movies, baseline):
+            for t in r.theaters:
+                if planner.theater_usable(theaters.get(t)):
+                    pairs.add((m, t))
+    return sorted(pairs)
+
+
+async def _sync_dates(engine, request) -> dict:
+    """감시 중인 (영화, 극장) 쌍의 예매 가능 날짜. 우선순위 계산에만 쓴다."""
+    conn, s = engine.conn, engine.s
+    pairs = watched_pairs(conn, s)
+    todo = pairs[: s.date_list_max_pairs]
+    out = {"pairs": len(pairs), "requested": 0, "ok": 0, "failed": 0, "skipped_over_cap": len(pairs) - len(todo)}
+    for m, t in todo:
+        out["requested"] += 1
+        try:
+            payload = await request("searchSiteScnscYmdListByMov", f"예매 가능 날짜 {m}/{t}",
+                                    lambda m=m, t=t: engine.client.date_list(m, t))
+            dates = parse_dates(payload)
+        except (SyncAborted, ParseError) as e:
+            out["failed"] += 1
+            if engine.blocked_until(engine.clock()):
+                out["aborted"] = str(e)
+                break
+            continue
+        with tx(conn):
+            catalog.save_bookable_dates(conn, m, t, dates, engine.clock())
+        out["ok"] += 1
+    if out["skipped_over_cap"]:
+        log.warning("예매 가능 날짜: 감시 쌍 %d개 중 %d개만 받음(DATE_LIST_MAX_PAIRS)", len(pairs), len(todo))
+    return out
 
 
 async def _fail(engine, started, detail, reason: str) -> dict:

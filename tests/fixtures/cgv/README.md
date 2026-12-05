@@ -18,7 +18,7 @@
 | `searchAtktTopPostrList_all_20261205.json` | `searchAtktTopPostrList?coCd=A420&movNm=&div=&attrCd=` | 영화 99편 |
 | `searchAtktTopPostrList_imax_20261205.json` | 같은 요청 `div=CUST_EXPO_MOVTYP_CD&attrCd=04` | IMAX 상영 영화 5편 |
 | `searchSscnsCdList_20261205.json` | `searchSscnsCdList?coCd=A420` | 특별관 코드 목록(참고용, 동기화에는 사용 안 함) |
-| `searchSiteScnscYmdListByMov_dune3_0013_20261205.json` | `searchSiteScnscYmdListByMov?coCd=A420&movNo=30001790&siteNo=0013` | 예매 가능 날짜(참고용, 사용 안 함) |
+| `searchSiteScnscYmdListByMov_dune3_0013_20261205.json` | `searchSiteScnscYmdListByMov?coCd=A420&movNo=30001790&siteNo=0013` | 예매 가능 날짜 (우선순위 계산에 사용) |
 
 ## 시험 운영에서 관측한 값 (원본 JSON은 저장하지 않음)
 

@@ -58,6 +58,7 @@ export TOKEN=...
 | `searchRegnList?coCd=A420` | 지역 9개 + 극장 171개 | 1건 |
 | `searchAtktTopPostrList?coCd=A420&movNm=&div=&attrCd=` | 전체 영화 목록(예매율 포함) | 1건 |
 | 같은 요청, `div=CUST_EXPO_MOVTYP_CD&attrCd=04/08/03/06` | IMAX / SCREENX / 4DX / DOLBY 상영 영화 | 4건 |
+| `searchSiteScnscYmdListByMov?coCd=A420&movNo=…&siteNo=…` | 감시 중인 (영화, 극장)별 예매 가능 날짜 → 조회 우선순위 | 감시 쌍 수(최대 `DATE_LIST_MAX_PAIRS`=30) |
 
 - 경로와 파라미터는 CGV 예매 페이지(`/cnm/movieBook`) 프론트 코드에서 확인했습니다. 프론트 코드상 Turnstile 처리가 붙은 요청은 `searchSchByMov`·`searchMovScnInfo` 둘뿐이고 위 목록 요청에는 없습니다. `searchMovScnInfo`는 쓰지 않습니다.
 - 빈도: `CATALOG_SYNC_TIMES`(기본 `06:10`, 최대 2개) + 시도 사이 최소 `CATALOG_MIN_GAP_HOURS`(기본 6시간, 4 미만 불가). 카탈로그가 비어 있을 때만 시작 직후 1회 받습니다.
@@ -91,12 +92,13 @@ CGV 극장 목록에서 `0013 용산아이파크몰`과 `P013 씨네드쉐프 �
 | `BOOKING_URL_TEMPLATE` | `https://cgv.co.kr/` | 알림의 예매 링크. `{movie_no}` `{theater_code}` `{date}` 사용 가능 |
 | `CATALOG_SYNC_TIMES` | `06:10` | 카탈로그 동기화 시각(한국 시간), 최대 2개 (`06:10,18:10`) |
 | `CATALOG_MIN_GAP_HOURS` | 6 | 동기화 시도 사이 최소 간격(4 미만 불가) |
+| `DATE_LIST_MAX_PAIRS` | 30 | 동기화 1회에 예매 가능 날짜를 받을 (영화, 극장) 쌍 최대 수 |
 | `APNS_*`, `WEBPUSH_*`, `VAPID_*` | 꺼짐 | 3단계·2단계에서 설정 |
 
 ## 감지 방식
 
 - **조회 대상**: 활성 규칙을 모두 합친 (영화, 극장, 날짜) 집합. 같은 대상은 한 번만 조회. 지난 날짜, 그리고 "첫 오픈만" 규칙이 원하는 상영관이 이미 모두 열린 대상은 뺍니다.
-- **우선순위**: 그 영화·극장에서 회차가 확인된 가장 먼 날짜의 다음 1~2일은 hot(60초), 회차가 있는 날짜는 warm(180초), 먼 날짜일수록 cold·far. 변화 없는 조회가 이어지면 최대 2배까지 늘립니다. 전체 속도 상한은 별도로 강제합니다.
+- **우선순위**: 그 (영화, 극장)에서 일정이 공개된 가장 먼 날짜(회차 스냅샷 + 하루 1회 받는 예매 가능 날짜 목록)의 다음 1~2일은 hot(60초), 이미 일정이 공개된 날짜와 공개 범위 안의 빈 날은 cold(600초), 정보가 없는 조합은 오늘부터 거리로 warm/cold/far. 변화 없는 조회가 이어지면 최대 2배까지 늘립니다. 전체 속도 상한은 별도로 강제합니다(수요가 상한을 넘으면 모든 대상이 같이 늦어짐).
 - **판정**: 회차 필드(`tcscnsGradCd`, `sascnsGradCd`, `movkndDsplNm`, `frSeatCnt`, `salEndTm` 등)로만 판단합니다. 잔여석이 있고 판매 마감 전이면 "열림".
 - **이벤트**: 상영관 종류별로 "열린 회차 없음 → 있음"이면 `opened`, 이미 열린 종류에 처음 보는 회차가 열리면 `new_showtime`. 이벤트는 고유 키로 DB에 남아 재시작해도 다시 보내지 않습니다.
 - **알림 방식**: 규칙마다 "조합별 첫 오픈만"(once) 또는 "새 회차마다"(every). 규칙을 새로 만들면 이미 열려 있는 회차를 바로 알려 줍니다.
@@ -156,5 +158,4 @@ CGV 극장 목록에서 `0013 용산아이파크몰`과 `P013 씨네드쉐프 �
 - 예매 딥링크: 기존 링크 `m.cgv.co.kr/Schedule/?tc=…&d=…`는 cgv.co.kr 메인으로 리다이렉트됩니다(2026-12-05 확인). 극장·날짜까지 바로 여는 새 링크 형식은 확인하지 못해 기본값을 메인 페이지로 두었습니다.
 - DOLBY와 프리미엄관(GOLD CLASS, SUITE 등)의 실제 회차 응답 값. SCREENX관의 `tcscnsGradCd`(04로 추정)도 실제 행으로는 미확인.
 - 0013 오디세이 응답에 P013 회차만 오는 이유(같은 건물의 별도 극장이라 그런 것으로 추정).
-- 예매 가능 날짜 목록(`searchSiteScnscYmdListBy{Mov,Site}`)은 응답 형식만 확인했고 사용하지 않습니다.
 - APNs·웹 푸시는 코드와 단위 테스트만 있고 실제 발송은 3단계·2단계에서 확인합니다.

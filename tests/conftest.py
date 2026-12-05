@@ -87,6 +87,12 @@ class FakeCgv:
             return ok(load_fixture(MOVIES_IMAX))
         return ok({"statusCode": 0, "statusMessage": "조회 되었습니다.", "data": []})
 
+    async def date_list(self, movie_no, site_no):
+        self.calls.append(("searchSiteScnscYmdListByMov", movie_no, site_no))
+        if ("dates", movie_no, site_no) in self.catalog:
+            return self.catalog[("dates", movie_no, site_no)]
+        return ok({"statusCode": 0, "statusMessage": "조회 되었습니다.", "data": []})
+
     async def search_sch_by_mov(self, movie_no, site_no, scn_date):
         key = (movie_no, site_no, scn_date)
         self.calls.append(key)

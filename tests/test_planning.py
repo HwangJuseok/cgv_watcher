@@ -101,13 +101,24 @@ def test_priority_levels():
     sched = {("m", "t", "20261210")}
     assert planner.priority_for(("m", "t", "20261211"), TODAY, f, sched) == "hot"
     assert planner.priority_for(("m", "t", "20261212"), TODAY, f, sched) == "hot"
-    assert planner.priority_for(("m", "t", "20261210"), TODAY, f, sched) == "warm"
+    assert planner.priority_for(("m", "t", "20261210"), TODAY, f, sched) == "cold"  # 이미 일정 공개
+    assert planner.priority_for(("m", "t", "20261208"), TODAY, f, sched) == "cold"  # 공개 범위 안의 빈 날
     assert planner.priority_for(("m", "t", "20261215"), TODAY, f, sched) == "cold"
     assert planner.priority_for(("m", "t", "20261225"), TODAY, f, sched) == "far"
     # 회차 정보가 없는 조합은 날짜 거리로
     assert planner.priority_for(("x", "t", "20261208"), TODAY, f, sched) == "warm"
     assert planner.priority_for(("x", "t", "20261215"), TODAY, f, sched) == "cold"
     assert planner.priority_for(("x", "t", "20261231"), TODAY, f, sched) == "far"
+
+
+def test_priority_uses_bookable_dates():
+    """예매 가능 날짜(하루 1회 동기화)가 있으면 스냅샷이 없어도: 공개된 날짜는 cold, 그 다음 1~2일은 hot."""
+    bookable = {("30001790", "0013"): {"20261216", "20261217", "20261218"}}
+    pr = lambda d: planner.priority_for(("30001790", "0013", d), TODAY, {}, set(), bookable)
+    assert [pr(d) for d in ("20261208", "20261216", "20261218", "20261219", "20261220", "20261223", "20261230")] == \
+        ["cold", "cold", "cold", "hot", "hot", "cold", "far"]
+    # 날짜 정보가 없을 때(이전 방식)와 비교: 12/08은 warm(7일 이내), 12/16은 cold(8~14일)
+    assert planner.priority_for(("30001790", "0013", "20261208"), TODAY, {}, set()) == "warm"
 
 
 def test_interval_backoff_for_unchanged(settings):

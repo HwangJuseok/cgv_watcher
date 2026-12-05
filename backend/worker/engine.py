@@ -131,11 +131,12 @@ class Engine:
                                           kv.get(self.conn, "catalog_baseline_at"))
         frontiers = crawl.schedule_frontiers(self.conn)
         with_sched = crawl.dates_with_schedule(self.conn)
+        bookable = catalog.fresh_bookable_dates(self.conn, now, self.s.date_list_max_age_hours)
         existing = crawl.all_targets(self.conn)
         added = removed = 0
         with tx(self.conn):
             for key in targets:
-                pr = planner.priority_for(key, today, frontiers, with_sched)
+                pr = planner.priority_for(key, today, frontiers, with_sched, bookable)
                 streak = existing[key]["unchanged_streak"] if key in existing else 0
                 interval = planner.interval_for(pr, streak, self.s)
                 if key in existing:
@@ -293,7 +294,8 @@ class Engine:
         # 대상 상태와 다음 조회 시각
         frontiers = crawl.schedule_frontiers(self.conn)
         with_sched = crawl.dates_with_schedule(self.conn)
-        pr = planner.priority_for(key, today, frontiers, with_sched)
+        bookable = catalog.fresh_bookable_dates(self.conn, now, self.s.date_list_max_age_hours)
+        pr = planner.priority_for(key, today, frontiers, with_sched, bookable)
         streak = 0 if result_diff.changed else target_row["unchanged_streak"] + 1
         interval = planner.interval_for(pr, streak, self.s)
         crawl.record_poll(self.conn, key, now, ok=True, changed=result_diff.changed,

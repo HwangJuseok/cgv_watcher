@@ -319,6 +319,16 @@ MIGRATIONS: list[str] = [
         detail TEXT NOT NULL DEFAULT '{}'
     );
     """,
+    # v4: (영화, 극장)별 예매 가능 날짜 (searchSiteScnscYmdListByMov, 카탈로그 동기화 주기로 갱신)
+    """
+    CREATE TABLE bookable_dates (
+        movie_no TEXT NOT NULL,
+        theater_code TEXT NOT NULL,
+        dates TEXT NOT NULL,
+        synced_at TEXT NOT NULL,
+        PRIMARY KEY (movie_no, theater_code)
+    );
+    """,
 ]
 
 

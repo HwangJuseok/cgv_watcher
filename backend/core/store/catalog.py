@@ -235,3 +235,22 @@ def last_syncs(conn, limit: int = 5) -> list[dict]:
 
 def last_successful_sync(conn) -> dict | None:
     return row(conn.execute("SELECT * FROM catalog_syncs WHERE ok = 1 ORDER BY id DESC LIMIT 1"))
+
+
+# ── 예매 가능 날짜 ──
+
+def save_bookable_dates(conn, movie_no: str, theater_code: str, dates: list[str], now: datetime) -> None:
+    conn.execute(
+        "INSERT INTO bookable_dates (movie_no, theater_code, dates, synced_at) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT (movie_no, theater_code) DO UPDATE SET dates = excluded.dates, synced_at = excluded.synced_at",
+        (movie_no, theater_code, json.dumps(dates), to_iso(now)),
+    )
+
+
+def fresh_bookable_dates(conn, now: datetime, max_age_hours: float) -> dict[tuple[str, str], set[str]]:
+    """너무 오래되지 않은 (영화, 극장)별 예매 가능 날짜. 정보가 없거나 오래된 쌍은 빠진다(= 모름)."""
+    from datetime import timedelta
+
+    cutoff = to_iso(now - timedelta(hours=max_age_hours))
+    return {(r["movie_no"], r["theater_code"]): set(json.loads(r["dates"]))
+            for r in rows(conn.execute("SELECT * FROM bookable_dates WHERE synced_at > ?", (cutoff,)))}

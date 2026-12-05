@@ -2,7 +2,8 @@
 
 CGV 접근 원칙:
 - 회차 감시: 기존 크롤러가 쓰던 searchSchByMov를 같은 파라미터·헤더로.
-- 카탈로그: 목록 요청(searchRegnList, searchAtktTopPostrList)만, 하루 1~2회 저빈도로 (worker/catalog_sync.py).
+- 카탈로그: 목록 요청(searchRegnList, searchAtktTopPostrList, searchSiteScnscYmdListByMov)만,
+  하루 1~2회 저빈도로 (worker/catalog_sync.py).
   CGV 프론트 코드상 Turnstile 처리가 붙은 요청은 searchSchByMov·searchMovScnInfo 둘뿐이고,
   목록 요청에는 붙어 있지 않다(2026-12-05 확인). searchMovScnInfo는 쓰지 않는다.
 - Turnstile 풀이, IP 교체, 헤드리스 브라우저 같은 우회는 하지 않는다.
@@ -20,6 +21,7 @@ SEARCH_SCH_BY_MOV_URL = f"{BASE}/searchSchByMov"
 # 카탈로그 목록 요청 (쿼리는 CGV 예매 페이지 프론트 코드의 파라미터 객체와 같다)
 REGION_LIST_URL = f"{BASE}/searchRegnList?coCd=A420"
 MOVIE_LIST_URL = f"{BASE}/searchAtktTopPostrList?coCd=A420&movNm=&div={{div}}&attrCd={{attr}}"
+DATE_LIST_URL = f"{BASE}/searchSiteScnscYmdListByMov?coCd=A420&movNo={{movie_no}}&siteNo={{site_no}}"
 # 기존 crawler.py와 동일한 고정 파라미터
 FIXED_PARAMS = {"coCd": "A420", "rtctlScopCd": "08"}
 HEADERS = {"Accept": "application/json", "Referer": "https://m.cgv.co.kr/"}
@@ -118,6 +120,12 @@ class CgvClient:
         if not (div.replace("_", "").isalnum() or div == "") or not (attr.isdigit() or attr == ""):
             raise ValueError("허용되지 않는 필터 값")
         return await self.get_json(MOVIE_LIST_URL.format(div=div, attr=attr))
+
+    async def date_list(self, movie_no: str, site_no: str) -> FetchResult:
+        """(영화, 극장)의 예매 가능 날짜 목록. 카탈로그 동기화 주기로만 호출한다."""
+        if not (movie_no.isdigit() and site_no.isalnum()):
+            raise ValueError("허용되지 않는 코드 값")
+        return await self.get_json(DATE_LIST_URL.format(movie_no=movie_no, site_no=site_no))
 
     async def get_json(self, url: str) -> FetchResult:
         t0 = time.monotonic()

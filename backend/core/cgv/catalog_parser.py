@@ -3,6 +3,7 @@
 응답 구조 (2026-12-05 실제 응답, tests/fixtures/cgv/ 참고)
   searchRegnList        data: [{regnGrpCd, regnGrpNm, siteList: [{siteNo, siteNm, bzplcOperStusNm, ...}]}]  지역 9, 극장 171
   searchAtktTopPostrList data: [{movNo, movNm, atktRate, ...}]  전체 99편 / 특별관 필터(div, attrCd)별 목록
+  searchSiteScnscYmdListByMov data: [{scnYmd, hldyYn}]  (영화, 극장)의 예매 가능 날짜
 
 목록이 비정상적으로 작으면(일시 장애 등) 동기화를 실패로 보고 기존 카탈로그를 그대로 쓴다.
 """
@@ -81,3 +82,13 @@ def parse_movies(payload, *, require_min: bool) -> list[MovieItem]:
     if require_min and len(out) < MIN_MOVIES:
         raise ParseError(f"영화 목록이 비정상적으로 작음 ({len(out)}편)")
     return out
+
+
+def parse_dates(payload) -> list[str]:
+    """searchSiteScnscYmdListByMov: data: [{scnYmd: "20261216", hldyYn: "N"}, ...] → 날짜 목록(정렬)."""
+    out = set()
+    for d in _data(payload):
+        ymd_ = str((d or {}).get("scnYmd") or "")
+        if len(ymd_) == 8 and ymd_.isdigit():
+            out.add(ymd_)
+    return sorted(out)

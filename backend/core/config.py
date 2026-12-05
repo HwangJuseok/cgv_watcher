@@ -68,6 +68,8 @@ class Settings:
     # 카탈로그 동기화(지역·극장·영화·특별관 목록): 하루 최대 2회, 한국 시간 "HH:MM"
     catalog_sync_times: tuple[str, ...] = ("06:10",)
     catalog_min_gap_hours: float = 6.0  # 재시작·실패 재시도를 포함해 동기화 시도 사이 최소 간격
+    date_list_max_pairs: int = 30  # 동기화 1회에 예매 가능 날짜를 받아 올 (영화, 극장) 쌍 최대 수
+    date_list_max_age_hours: float = 36.0  # 이보다 오래된 날짜 정보는 우선순위 계산에 쓰지 않음
 
     # ── 알림 ──
     batch_window_sec: float = 5.0  # 이 시간 안에 쌓인 알림은 한 메시지로 묶음
@@ -143,6 +145,8 @@ def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
         target_error_alert_threshold=_int(env, "CGV_TARGET_ERROR_ALERT_THRESHOLD", 5),
         catalog_sync_times=sync_times,
         catalog_min_gap_hours=max(4.0, _float(env, "CATALOG_MIN_GAP_HOURS", 6.0)),
+        date_list_max_pairs=max(0, _int(env, "DATE_LIST_MAX_PAIRS", 30)),
+        date_list_max_age_hours=_float(env, "DATE_LIST_MAX_AGE_HOURS", 36.0),
         batch_window_sec=_float(env, "NOTIFY_BATCH_WINDOW_SEC", 5.0),
         notify_max_attempts=_int(env, "NOTIFY_MAX_ATTEMPTS", 3),
         booking_url_template=_env(env, "BOOKING_URL_TEMPLATE", "https://cgv.co.kr/"),

@@ -5,10 +5,11 @@
 2) 지난 날짜는 뺀다. 원하는 상영관 종류가 이미 모두 열려 있고, 그 대상을 보는 규칙이 전부 once 모드면
    더 볼 이유가 없으므로 뺀다(every 모드 규칙이 하나라도 있으면 새 회차를 봐야 하므로 남긴다).
 3) 우선순위별 조회 주기를 정한다.
-   hot  : 그 (영화, 극장)에서 회차가 확인된 가장 먼 날짜(frontier) 바로 다음 1~2일 — 다음에 열릴 가능성이 큼
-   warm : 이미 회차가 있는 날짜인데 원하는 종류만 아직 없음 / 아직 아무 회차도 없는 조합의 7일 이내
-   cold : frontier에서 3~7일 / 회차 정보가 없는 조합의 8~14일
+   hot  : 그 (영화, 극장)에서 일정이 공개된 가장 먼 날짜(frontier) 바로 다음 1~2일 — 다음에 열릴 가능성이 큼
+   warm : 일정 정보가 전혀 없는 조합의 7일 이내
+   cold : 이미 일정이 공개된 날짜(회차 스냅샷 또는 예매 가능 날짜 목록) / frontier에서 3~7일 / 정보 없는 8~14일
    far  : 그보다 먼 날짜
+   예매 가능 날짜 목록(searchSiteScnscYmdListByMov)은 카탈로그 동기화 주기로만 받는다.
    변화 없는 조회가 이어지면 주기를 최대 2배까지 늘린다. 전체 속도 상한은 RateLimiter가 따로 강제한다.
 """
 from __future__ import annotations
@@ -105,16 +106,27 @@ def compute_targets(rules: list[Rule], movies: dict[str, dict], theaters: dict[s
 
 
 def priority_for(key: tuple[str, str, str], today: date, frontiers: dict[tuple[str, str], str],
-                 dates_with_schedule: set[tuple[str, str, str]]) -> str:
+                 dates_with_schedule: set[tuple[str, str, str]],
+                 bookable: dict[tuple[str, str], set[str]] | None = None) -> str:
+    """조회 우선순위.
+
+    bookable: 카탈로그 동기화(하루 1회)로 받은 (영화, 극장)별 예매 가능 날짜. 없으면 회차 스냅샷만으로 판단.
+      - 이미 일정이 공개된 날짜(스냅샷에 회차 있음 또는 예매 가능 날짜) → cold (열린 뒤의 새 회차만 기다림)
+      - 공개된 가장 먼 날짜(frontier) 다음 1~2일 → hot (다음에 열릴 가능성이 가장 큼)
+      - frontier 이전인데 일정이 없는 날(휴관·편성 제외) → cold
+      - frontier에서 3~7일 → cold, 그보다 멀면 far
+      - 정보가 전혀 없는 조합 → 오늘부터의 거리로 warm/cold/far
+    """
     m, t, d = key
     day = parse_ymd(d)
-    frontier = frontiers.get((m, t))
-    if frontier:
-        gap = (day - parse_ymd(frontier)).days
-        if key in dates_with_schedule:
-            return "warm"
+    known = bookable.get((m, t)) if bookable else None
+    if key in dates_with_schedule or (known and d in known):
+        return "cold"
+    candidates = [x for x in (frontiers.get((m, t)), max(known) if known else None) if x]
+    if candidates:
+        gap = (day - parse_ymd(max(candidates))).days
         if gap <= 0:
-            return "warm"  # frontier 이전인데 회차가 없는 날(휴관·편성 제외일 등)
+            return "cold"
         if gap <= 2:
             return "hot"
         if gap <= 7:

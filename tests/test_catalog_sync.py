@@ -143,3 +143,49 @@ async def test_theater_removed_from_list_is_deactivated(conn, settings, clock, f
     assert r["theaters_deactivated"] == ["0056"]
     assert catalog.get_theater(conn, "0056")["active"] == 0
     assert "0056" not in {t["code"] for t in catalog.list_theaters(conn)}
+
+
+async def test_date_lists_fetched_per_watched_pair(conn, settings, clock, fake_cgv, alerter):
+    from dataclasses import replace
+
+    from .conftest import make_rule, seed_catalog
+    seed_catalog(conn)
+    u = seed_user(conn)
+    make_rule(conn, u["id"], movies=["30001790"], theaters=["0013", "0059"], date_cond={"kind": "all"})
+    make_rule(conn, u["id"], movies=["30001790"], theaters=["0013"], date_cond={"kind": "weekends"})  # 같은 쌍은 1번만
+    fake_cgv.catalog[("dates", "30001790", "0013")] = ok(load_fixture("searchSiteScnscYmdListByMov_dune3_0013_20261205.json"))
+    fake_cgv.catalog[("dates", "30001790", "0059")] = FetchResult(Outcome.ERROR, 500, None, 30, "HTTP 500")
+    eng = make_engine(conn, settings, fake_cgv, alerter, clock)
+    clock.advance(days=1)
+    r = await eng.sync_catalog()
+    assert r["ok"] and r["date_lists"] == {"pairs": 2, "requested": 2, "ok": 1, "failed": 1, "skipped_over_cap": 0}
+    date_calls = [c for c in fake_cgv.calls if c[0] == "searchSiteScnscYmdListByMov"]
+    assert date_calls == [("searchSiteScnscYmdListByMov", "30001790", "0013"), ("searchSiteScnscYmdListByMov", "30001790", "0059")]
+    fresh = catalog.fresh_bookable_dates(conn, clock(), settings.date_list_max_age_hours)
+    assert fresh == {("30001790", "0013"): {"20261216", "20261217", "20261218", "20261219", "20261220", "20261221", "20261222"}}
+    # 오래된 정보는 쓰지 않는다
+    assert catalog.fresh_bookable_dates(conn, clock() + timedelta(hours=37), settings.date_list_max_age_hours) == {}
+    # 상한: 쌍 수가 많으면 상한까지만 요청
+    eng.s = replace(settings, date_list_max_pairs=1)
+    clock.advance(days=1)
+    r = await eng.sync_catalog()
+    assert r["date_lists"]["requested"] == 1 and r["date_lists"]["skipped_over_cap"] == 1
+
+
+async def test_date_list_lowers_priority_in_engine(conn, settings, clock, fake_cgv, alerter):
+    from .conftest import make_rule, seed_catalog
+    from backend.core.store import crawl
+    seed_catalog(conn)
+    u = seed_user(conn)
+    make_rule(conn, u["id"], movies=["30001790"], theaters=["0013"], date_cond={"kind": "all"})
+    fake_cgv.catalog[("dates", "30001790", "0013")] = ok(load_fixture("searchSiteScnscYmdListByMov_dune3_0013_20261205.json"))
+    eng = make_engine(conn, settings, fake_cgv, alerter, clock)
+    eng.replan(clock(), force=True)
+    before = {k[2]: v["priority"] for k, v in crawl.all_targets(conn).items()}
+    clock.advance(days=1)
+    await eng.sync_catalog()
+    eng.replan(clock(), force=True)
+    after = {k[2]: v["priority"] for k, v in crawl.all_targets(conn).items()}
+    assert before["20261216"] == "cold" and after["20261216"] == "cold"
+    assert after["20261223"] == "hot" and after["20261224"] == "hot"  # 공개된 마지막 날(12/22) 다음 1~2일
+    assert after["20261207"] == "cold" and before["20261207"] == "warm"  # 공개 범위 안인데 상영 없는 날
