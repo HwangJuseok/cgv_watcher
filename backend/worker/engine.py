@@ -4,6 +4,7 @@ worker 프로세스가 이 클래스를 루프로 돌린다. 테스트에서는 
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 
@@ -14,7 +15,7 @@ from ..core.dates import describe, expand, is_expired
 from ..core.db import tx
 from ..core.detector import diff
 from ..core.ratelimit import RateLimiter
-from ..core.screens import OTHER, SPECIAL_TYPES, classify
+from ..core.screens import OTHER, classify
 from ..core.store import catalog, crawl, kv
 from ..core.store import events as ev_store
 from ..core.store import rules as rule_store
@@ -26,7 +27,9 @@ BLOCK_KEY = "cgv_block"
 
 
 class Engine:
-    def __init__(self, conn, settings, client, alerter, *, clock=utcnow, limiter: RateLimiter | None = None):
+    def __init__(self, conn, settings, client, alerter, *, clock=utcnow, limiter: RateLimiter | None = None,
+                 sleep=asyncio.sleep):
+        self.sleep = sleep  # 테스트에서 가짜 시계와 맞추기 위해 주입
         self.conn = conn
         self.s = settings
         self.client = client
@@ -35,6 +38,7 @@ class Engine:
         self._rules_sig: str | None = None
         self._last_plan_at: datetime | None = None
         self.error_streak = 0
+        self._req_ts: datetime | None = None
         if limiter is None:
             now = clock()
             hist = [t.timestamp() for t in crawl.request_timestamps_since(conn, now - timedelta(hours=1))]
@@ -84,17 +88,47 @@ class Engine:
             kv.put(self.conn, BLOCK_KEY, {"until": None, "level": 0, "last_cleared": to_iso(now), "count": st.get("count", 0)}, now)
         await self.alerter.alert(self.conn, "block:cleared", "CGV 조회가 다시 정상 응답합니다. 감시를 재개했습니다.", now, throttle_sec=60)
 
+    async def wait_for_slot(self) -> None:
+        """차단·속도 상한이 허락할 때까지 기다린다(카탈로그 목록 요청용)."""
+        from .catalog_sync import SyncAborted
+
+        while True:
+            now = self.clock()
+            if self.blocked_until(now):
+                raise SyncAborted("차단 백오프 중")
+            w = self.limiter.wait_time(now.timestamp())
+            if w <= 0:
+                return
+            await self.sleep(w)
+
+    # ── 카탈로그 ──
+
+    def catalog_due(self, now: datetime | None = None) -> bool:
+        from . import catalog_sync
+
+        now = now or self.clock()
+        return not self.blocked_until(now) and catalog_sync.is_due(self.conn, self.s, now)
+
+    async def sync_catalog(self) -> dict:
+        from . import catalog_sync
+
+        out = await catalog_sync.run(self)
+        self._rules_sig = None
+        return out
+
     # ── 계획 ──
 
     def replan(self, now: datetime, force: bool = False) -> dict:
-        sig = rule_store.change_signature(self.conn)
+        sig = f"{rule_store.change_signature(self.conn)}|{kv.get(self.conn, 'catalog_version', 0)}"
         if not force and sig == self._rules_sig and self._last_plan_at and now - self._last_plan_at < timedelta(minutes=5):
             return {"skipped": True}
         today = local_today(now, self.s.tz)
         rules = rule_store.list_active(self.conn)
         movies = catalog.movies_by_no(self.conn)
+        theaters = catalog.theaters_by_code(self.conn)
         open_rows = crawl.open_showtimes(self.conn, min_date=ymd(today))
-        targets = planner.compute_targets(rules, movies, today, self.s.horizon_days, open_rows)
+        targets = planner.compute_targets(rules, movies, theaters, today, self.s.horizon_days, open_rows,
+                                          kv.get(self.conn, "catalog_baseline_at"))
         frontiers = crawl.schedule_frontiers(self.conn)
         with_sched = crawl.dates_with_schedule(self.conn)
         existing = crawl.all_targets(self.conn)
@@ -152,15 +186,17 @@ class Engine:
         key = (t["movie_no"], t["theater_code"], t["scn_date"])
         self.limiter.record(now.timestamp())
         result = await self.client.search_sch_by_mov(*key)
-        return await self.process(key, t, result, self.clock())
+        return await self.process(key, t, result, self.clock(), started_at=now)
 
-    async def process(self, key, target_row: dict, result: FetchResult, now: datetime) -> dict:
+    async def process(self, key, target_row: dict, result: FetchResult, now: datetime,
+                      started_at: datetime | None = None) -> dict:
         m, th, d = key
+        self._req_ts = started_at or now  # crawl_metrics.ts = 요청 시작 시각 (속도 상한 감사용)
         summary = {"key": key, "outcome": result.outcome.value, "events": 0, "notifications": 0}
 
         if result.outcome == Outcome.BLOCKED:
             with tx(self.conn):
-                crawl.record_metric(self.conn, now, key, "blocked", result.http_status, result.latency_ms, None, False, result.error)
+                crawl.record_metric(self.conn, self._req_ts, key, "blocked", result.http_status, result.latency_ms, None, False, result.error)
             self.error_streak = 0
             await self._enter_block(now, f"{result.error} ({m}/{th}/{d})")
             return summary
@@ -176,15 +212,8 @@ class Engine:
         alerts: list[tuple[str, str]] = []
         today = local_today(now, self.s.tz)
         with tx(self.conn):
-            showtimes, trusted = self._verify_theater(th, parsed, now, alerts)
-            if trusted:
-                summary.update(self._apply_schedule(key, target_row, parsed, showtimes, result, now, today, alerts))
-            else:
-                crawl.record_metric(self.conn, now, key, "error", result.http_status, result.latency_ms, 0, False,
-                                    "응답 극장 코드 변경")
-                crawl.record_poll(self.conn, key, now, ok=False, changed=False,
-                                  next_due_at=now + timedelta(seconds=target_row["interval_sec"]))
-                summary["outcome"] = "error"
+            showtimes, mismatch = self._filter_site(key, parsed, target_row, alerts)
+            summary.update(self._apply_schedule(key, target_row, showtimes, mismatch, result, now, today, alerts))
 
         for k, text in alerts:
             await self.alerter.alert(self.conn, k, text, now, throttle_sec=6 * 3600)
@@ -193,52 +222,46 @@ class Engine:
             await self._clear_block(now)
         return summary
 
-    def _verify_theater(self, th: str, parsed, now: datetime, alerts: list) -> tuple[list, bool]:
-        """응답 극장 코드로 카탈로그를 바로잡는다. (사용할 회차 목록, 응답을 신뢰하는지)
+    def _filter_site(self, key, parsed, target_row: dict, alerts: list) -> tuple[list, str | None]:
+        """요청한 극장의 회차만 남긴다. (남은 회차, 응답 극장 불일치 설명 또는 None)
 
-        0단계에서 확인된 문제: siteNo=0013으로 요청하면 P013(씨네드쉐프 용산) 회차가 돌아온다.
-        - 처음 확인할 때: 응답 코드·이름을 극장에 기록하고 등록 이름이 다르면 응답 이름으로 고친다 → 관리자 알림
-        - 이후 응답 코드가 처음 확인한 것과 달라지면: 그 응답은 반영하지 않는다 → 관리자 알림
-        - 한 응답에 여러 극장이 섞여 있으면: 확인된 코드(없으면 다수결)만 쓴다
+        실제 사례: 오디세이를 siteNo=0013(용산아이파크몰)으로 조회하면 P013(씨네드쉐프 용산) 회차만 돌아왔다.
+        CGV 극장 목록에는 0013과 P013이 별개 극장으로 있으므로, 다른 극장 회차는 버리고(이름·코드를 바꾸지 않음)
+        이 조회 대상을 '코드 불일치'로 표시한 뒤 관리자에게 알린다. 같은 극장 회차가 다시 오면 표시를 지운다.
         """
-        showtimes = parsed.showtimes
-        if not parsed.site_nos:
-            return showtimes, True
-        theater = catalog.get_theater(self.conn, th)
-        expected = theater["resp_site_no"] if theater else None
-        if len(parsed.site_nos) > 1:
-            keep = expected if expected in parsed.site_nos else max(
-                parsed.site_nos, key=lambda s: sum(1 for x in showtimes if x.site_no == s))
-            alerts.append((f"multisite:{th}", f"극장 {th} 응답에 여러 극장이 섞여 있음: {parsed.site_nos}. {keep}만 사용"))
-            showtimes = [x for x in showtimes if x.site_no == keep]
-        site_no = showtimes[0].site_no
-        site_name = parsed.site_nos.get(site_no, "")
-        v = catalog.verify_theater(self.conn, th, site_no, site_name, now)
-        if v["site_changed"]:
-            old, new = v["site_changed"]
-            alerts.append((f"sitechange:{th}", f"극장 {th}의 응답 극장 코드가 바뀜: {old} → {new} ({site_name}). "
-                           "이번 응답은 반영하지 않았습니다. 카탈로그 확인 필요."))
-            return [], False
-        if v["first_verification"] and (v["mismatch"] or v["name_changed"]):
-            msg = f"극장 코드 {th} 요청 → 응답 {site_no} {site_name}"
-            if v["name_changed"]:
-                msg += f"\n등록 이름 '{v['name_changed'][0]}'을 응답 이름 '{v['name_changed'][1]}'(으)로 고쳤습니다."
-            alerts.append((f"theater_verify:{th}", msg))
-        return showtimes, True
-
-    def _apply_schedule(self, key, target_row, parsed, showtimes, result, now, today, alerts) -> dict:
-        """트랜잭션 안에서 호출된다. 스냅샷 비교 → 이벤트 → 매칭 → 카탈로그 보강 → 대상 상태 갱신."""
         m, th, d = key
-        grade_map = catalog.confirmed_grade_map(self.conn)
+        mine = [s for s in parsed.showtimes if s.site_no == th]
+        others = {s.site_no: s.site_name for s in parsed.showtimes if s.site_no != th}
+        if not others:
+            return mine, None
+        desc = ", ".join(f"{no} {nm}" for no, nm in sorted(others.items()))
+        theater = catalog.get_theater(self.conn, th)
+        movie = catalog.get_movie(self.conn, m)
+        tname = theater["name"] if theater else th
+        mname = movie["name"] if movie else m
+        dropped = len(parsed.showtimes) - len(mine)
+        if mine:
+            alerts.append((f"mixedsite:{m}:{th}", f"{mname} / {tname}({th}) {d} 응답에 다른 극장({desc}) 회차 {dropped}건이 "
+                           "섞여 있어 제외했습니다."))
+            return mine, None
+        if not target_row.get("site_mismatch"):
+            alerts.append((f"mismatch:{m}:{th}", f"코드 불일치: {mname}을(를) {tname}({th})로 조회했는데 응답은 {desc} 회차뿐입니다 "
+                           f"({d}, {dropped}건). 다른 극장 회차는 버렸고 극장 이름은 바꾸지 않았습니다. "
+                           "이 조합은 '코드 불일치'로 표시됩니다."))
+        return [], desc
+
+    def _apply_schedule(self, key, target_row, showtimes, mismatch, result, now, today, alerts) -> dict:
+        """트랜잭션 안에서 호출된다. 스냅샷 비교 → 이벤트 → 매칭 → 대상 상태 갱신."""
+        m, th, d = key
         classified = []
         for st in showtimes:
-            typ, confirmed = classify(st.grade_cd, st.grade_nm, st.movknd, grade_map)
+            typ = classify(st.tc_grade_cd, st.grade_cd, st.movknd)
             classified.append((st, typ))
-            if catalog.observe_grade(self.conn, st.grade_cd, st.grade_nm, st.movknd, typ, now):
-                alerts.append((f"grade:{st.grade_cd}:{st.movknd}",
-                               f"처음 보는 상영관 등급·포맷: sascnsGradCd={st.grade_cd} sascnsGradNm={st.grade_nm!r} "
-                               f"movkndDsplNm={st.movknd!r} (상영관 {st.screen_name!r}) → 자동 분류 {typ}. "
-                               "맞는지 확인 후 관리자 API로 확정해 주세요."))
+            if catalog.observe_grade(self.conn, st, typ, now) and typ == OTHER:
+                alerts.append((f"grade:{st.tc_grade_cd}:{st.grade_cd}:{st.movknd}",
+                               f"분류할 수 없는 상영관: tcscnsGradCd={st.tc_grade_cd}({st.tc_grade_nm}) "
+                               f"sascnsGradCd={st.grade_cd}({st.grade_nm}) movkndDsplNm={st.movknd!r} "
+                               f"상영관 {st.screen_name!r}. 이 회차는 '기타'로 분류돼 어떤 규칙에도 걸리지 않습니다."))
             catalog.upsert_screen(self.conn, th, st.screen_no, st.screen_name, typ, st.grade_cd, st.grade_nm, now)
 
         prev = crawl.load_snapshot(self.conn, key)
@@ -269,19 +292,7 @@ class Engine:
                 if eid is not None:
                     new_events.append(eid)
 
-        # 카탈로그 보강
-        catalog.observe_movie(self.conn, m, parsed.movie_names.get(m), d, bool(showtimes), now)
-        specials = sorted({typ for _, typ in classified if typ in SPECIAL_TYPES and typ != OTHER})
-        if specials and catalog.mark_first_special(self.conn, m, now):
-            movie = catalog.get_movie(self.conn, m)
-            theater = catalog.get_theater(self.conn, th)
-            eid = ev_store.create_event(self.conn, kind="new_movie", dedup_key=f"newmovie:{m}",
-                                        payload={"movie_no": m, "movie_name": movie and movie["name"],
-                                                 "screen_type": specials[0], "screen_types": specials,
-                                                 "theater_name": theater and theater["name"]},
-                                        now=now, movie_no=m)
-            if eid:
-                new_events.append(eid)
+        catalog.observe_movie(self.conn, m, d, bool(showtimes), now)
 
         # 매칭 → 알림 생성 (같은 트랜잭션: 재시작해도 이벤트와 알림이 어긋나지 않는다)
         n_notif = 0
@@ -298,13 +309,14 @@ class Engine:
         streak = 0 if result_diff.changed else target_row["unchanged_streak"] + 1
         interval = planner.interval_for(pr, streak, self.s)
         crawl.record_poll(self.conn, key, now, ok=True, changed=result_diff.changed,
-                          next_due_at=now + timedelta(seconds=interval), priority=pr, interval_sec=interval)
-        crawl.record_metric(self.conn, now, key, "ok", result.http_status, result.latency_ms, len(showtimes),
+                          next_due_at=now + timedelta(seconds=interval), priority=pr, interval_sec=interval,
+                          site_mismatch=mismatch)
+        crawl.record_metric(self.conn, self._req_ts, key, "ok", result.http_status, result.latency_ms, len(showtimes),
                             result_diff.changed, None)
         if new_events:
             self._rules_sig = None  # 열린 조합이 생기면 계획(제외 대상)이 바뀔 수 있다
         return {"events": len(new_events), "notifications": n_notif, "showtimes": len(showtimes),
-                "changed": result_diff.changed, "priority": pr, "interval": interval}
+                "changed": result_diff.changed, "priority": pr, "interval": interval, "site_mismatch": mismatch}
 
     def _error_delay(self, interval: int, errors: int) -> int:
         if errors <= 0:
@@ -315,7 +327,7 @@ class Engine:
         errors = target_row["consecutive_errors"] + 1
         delay = self._error_delay(target_row["interval_sec"], errors)
         with tx(self.conn):
-            crawl.record_metric(self.conn, now, key, "error", result.http_status, result.latency_ms, None, False, err)
+            crawl.record_metric(self.conn, self._req_ts, key, "error", result.http_status, result.latency_ms, None, False, err)
             crawl.record_poll(self.conn, key, now, ok=False, changed=False, next_due_at=now + timedelta(seconds=delay))
         self.error_streak += 1
         summary["outcome"] = "error"
@@ -333,7 +345,7 @@ class Engine:
     async def maintenance(self, now: datetime | None = None) -> dict:
         now = now or self.clock()
         today = local_today(now, self.s.tz)
-        out = {"matched": 0, "initial": 0, "expired": 0, "deactivated": 0}
+        out = {"matched": 0, "initial": 0, "expired": 0}
         with tx(self.conn):
             rules = rule_store.list_active(self.conn)
             movies = catalog.movies_by_no(self.conn)
@@ -370,7 +382,7 @@ class Engine:
                 elif not expand(rule.date_cond, today, self.s.horizon_days) and rule.date_cond.kind in ("range", "dates"):
                     reason = "지정한 날짜가 모두 지났습니다"
                 elif rule.movie_mode == "list" and rule.movies and all(not movies.get(mv, {}).get("active", 1) for mv in rule.movies):
-                    reason = "고른 영화의 상영이 모두 끝났습니다"
+                    reason = "고른 영화가 모두 CGV 상영 목록에서 빠졌습니다(상영 종료)"
                 if not reason:
                     continue
                 rule_store.set_status(self.conn, rule.id, "expired", now, reason)
@@ -383,18 +395,6 @@ class Engine:
                     matcher.match_event(self.conn, ev_store.get_event(self.conn, eid), rules, movies, self.s, now)
                 out["expired"] += 1
 
-            # 4) 상영 종료 영화 비활성화(이력은 남김): 회차를 본 적이 있는데 최근 7일 넘게 어떤 날짜에서도 회차가 없고,
-            #    그 영화의 대상을 최근 하루 안에 정상 조회한 경우만 (조회를 안 해서 모르는 것과 구분)
-            cutoff = ymd(today - timedelta(days=7))
-            for mv in movies.values():
-                if not mv["active"] or not mv["last_showtime_date"] or mv["last_showtime_date"] >= cutoff:
-                    continue
-                recent = self.conn.execute(
-                    "SELECT 1 FROM crawl_targets WHERE movie_no = ? AND last_ok_at > ? LIMIT 1",
-                    (mv["movie_no"], to_iso(now - timedelta(days=1)))).fetchone()
-                if recent:
-                    catalog.deactivate_movie(self.conn, mv["movie_no"], now)
-                    out["deactivated"] += 1
 
         if out["expired"] or out["initial"]:
             self._rules_sig = None

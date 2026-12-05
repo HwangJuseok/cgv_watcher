@@ -6,6 +6,8 @@ state:
   expired       만료
   paused        일시 중지
   blocked       CGV 차단 백오프 중이라 조회를 멈춘 상태
+  needs_review  이관된 규칙인데 영화·극장 코드가 CGV 목록과 맞지 않아 확인이 필요함(감시하지 않음)
+  code_mismatch 일부 조회 대상에서 요청한 극장이 아닌 다른 극장 회차만 돌아옴(warnings 참고)
 """
 from __future__ import annotations
 
@@ -30,9 +32,9 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
               theaters: dict | None = None, block: dict | None = None, open_rows: list[dict] | None = None) -> dict:
     today = local_today(now, settings.tz)
     movies = movies if movies is not None else catalog.movies_by_no(conn)
-    theaters = theaters if theaters is not None else {t["code"]: t for t in catalog.list_theaters(conn)}
+    theaters = theaters if theaters is not None else catalog.theaters_by_code(conn)
     dates = [ymd(d) for d in expand(rule.date_cond, today, settings.horizon_days)]
-    mv = rule_movies(rule, movies)
+    mv = rule_movies(rule, movies, kv.get(conn, "catalog_baseline_at"))
     if open_rows is None:
         open_rows = crawl.open_showtimes(conn, mv, rule.theaters, ymd(today))
     date_set = set(dates)
@@ -44,15 +46,38 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
 
     keys = [(m, t, d) for m in mv for t in rule.theaters for d in dates]
     last_checked = crawl.target_last_checked(conn, keys)
+    key_set = set(keys)
+    mismatches = [r for r in crawl.mismatched_targets(conn) if (r["movie_no"], r["theater_code"], r["scn_date"]) in key_set]
+    warnings = []
+    for r in mismatches:
+        warnings.append({"type": "code_mismatch", "movie_no": r["movie_no"], "theater_code": r["theater_code"],
+                         "scn_date": r["scn_date"],
+                         "message": f"{movies.get(r['movie_no'], {}).get('name', r['movie_no'])} / "
+                                    f"{theaters.get(r['theater_code'], {}).get('name', r['theater_code'])}: "
+                                    f"요청한 극장이 아닌 {r['site_mismatch']} 회차만 응답됨"})
+    for code in rule.theaters:
+        t = theaters.get(code)
+        if not t or t["needs_review"] or not t["active"]:
+            warnings.append({"type": "theater_review", "theater_code": code,
+                             "message": f"극장 {code}: CGV 극장 목록과 맞지 않음(확인 필요)" if not t or t["needs_review"]
+                             else f"극장 {t['name']}: CGV 목록에서 빠짐"})
+    for code in rule.movies:
+        m = movies.get(code)
+        if not m or m["needs_review"]:
+            warnings.append({"type": "movie_review", "movie_no": code, "message": f"영화 {code}: CGV 영화 목록과 맞지 않음(확인 필요)"})
 
     if rule.status == "expired":
         state = "expired"
+    elif rule.status == "needs_review":
+        state = "needs_review"
     elif rule.status == "paused":
         state = "paused"
     elif block:
         state = "blocked"
     elif groups:
         state = "partial_open"
+    elif mismatches:
+        state = "code_mismatch"
     else:
         state = "watching"
 
@@ -66,6 +91,7 @@ def rule_view(conn, rule: Rule, settings, now: datetime, *, movies: dict | None 
         "watching_dates": dates,
         "last_checked_at": last_checked,
         "blocked_until": block["until"] if block and state == "blocked" else None,
+        "warnings": warnings,
         "open": [
             {"movie_no": m, "theater_code": t, "scn_date": d, "screen_type": s,
              "showtimes": [{"start_tm": r["start_tm"], "screen_name": r["screen_name"], "free_seats": r["free_seats"]}

@@ -39,15 +39,16 @@ def next_due(conn) -> dict | None:
 
 
 def record_poll(conn, key: TargetKey, now: datetime, *, ok: bool, changed: bool, next_due_at: datetime,
-                priority: str | None = None, interval_sec: int | None = None) -> None:
+                priority: str | None = None, interval_sec: int | None = None, site_mismatch: str | None = None) -> None:
     if ok:
         conn.execute(
             "UPDATE crawl_targets SET last_polled_at = ?, last_ok_at = ?, consecutive_errors = 0, "
             "unchanged_streak = CASE WHEN ? THEN 0 ELSE unchanged_streak + 1 END, "
             "last_change_at = CASE WHEN ? THEN ? ELSE last_change_at END, next_due_at = ?, "
-            "priority = COALESCE(?, priority), interval_sec = COALESCE(?, interval_sec) "
+            "priority = COALESCE(?, priority), interval_sec = COALESCE(?, interval_sec), site_mismatch = ? "
             "WHERE movie_no = ? AND theater_code = ? AND scn_date = ?",
-            (to_iso(now), to_iso(now), int(changed), int(changed), to_iso(now), to_iso(next_due_at), priority, interval_sec, *key),
+            (to_iso(now), to_iso(now), int(changed), int(changed), to_iso(now), to_iso(next_due_at), priority,
+             interval_sec, site_mismatch, *key),
         )
     else:
         conn.execute(
@@ -90,15 +91,18 @@ def save_snapshot(conn, key: TargetKey, current, disappeared, now: datetime) -> 
     for st, typ, op in current:
         conn.execute(
             "INSERT INTO schedule_snapshots (movie_no, theater_code, scn_date, screen_no, seq, screen_type, screen_name, start_tm, "
-            "end_tm, sale_end_tm, free_seats, total_seats, grade_cd, grade_nm, movknd, resp_site_no, present, is_open, "
-            "first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?) "
+            "end_tm, sale_end_tm, free_seats, total_seats, grade_cd, grade_nm, movknd, tc_grade_cd, tc_grade_nm, movknd_cd, "
+            "resp_site_no, present, is_open, first_seen_at, last_seen_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?) "
             "ON CONFLICT (movie_no, theater_code, scn_date, screen_no, seq) DO UPDATE SET screen_type = excluded.screen_type, "
             "screen_name = excluded.screen_name, start_tm = excluded.start_tm, end_tm = excluded.end_tm, "
             "sale_end_tm = excluded.sale_end_tm, free_seats = excluded.free_seats, total_seats = excluded.total_seats, "
             "grade_cd = excluded.grade_cd, grade_nm = excluded.grade_nm, movknd = excluded.movknd, "
+            "tc_grade_cd = excluded.tc_grade_cd, tc_grade_nm = excluded.tc_grade_nm, movknd_cd = excluded.movknd_cd, "
             "resp_site_no = excluded.resp_site_no, present = 1, is_open = excluded.is_open, last_seen_at = excluded.last_seen_at",
             (*key, st.screen_no, st.seq, typ, st.screen_name, st.start_tm, st.end_tm, st.sale_end_tm, st.free_seats,
-             st.total_seats, st.grade_cd, st.grade_nm, st.movknd, st.site_no, int(op), to_iso(now), to_iso(now)),
+             st.total_seats, st.grade_cd, st.grade_nm, st.movknd, st.tc_grade_cd, st.tc_grade_nm, st.movknd_cd,
+             st.site_no, int(op), to_iso(now), to_iso(now)),
         )
     for screen_no, seq in disappeared:
         conn.execute(
@@ -146,12 +150,14 @@ def dates_with_schedule(conn) -> set[TargetKey]:
 
 # ── 요청 지표 ──
 
-def record_metric(conn, now: datetime, key: TargetKey | None, outcome: str, http_status, latency_ms, showtimes, changed: bool, error) -> None:
+def record_metric(conn, now: datetime, key: TargetKey | None, outcome: str, http_status, latency_ms, showtimes,
+                  changed: bool, error, endpoint: str = "searchSchByMov") -> None:
     m, t, d = key if key else (None, None, None)
     conn.execute(
-        "INSERT INTO crawl_metrics (ts, movie_no, theater_code, scn_date, outcome, http_status, latency_ms, showtimes, changed, error) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (to_iso(now), m, t, d, outcome, http_status, latency_ms, showtimes, int(changed), (error or None) and error[:500]),
+        "INSERT INTO crawl_metrics (ts, endpoint, movie_no, theater_code, scn_date, outcome, http_status, latency_ms, "
+        "showtimes, changed, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (to_iso(now), endpoint, m, t, d, outcome, http_status, latency_ms, showtimes, int(changed),
+         (error or None) and error[:500]),
     )
 
 
@@ -161,16 +167,19 @@ def request_timestamps_since(conn, since: datetime) -> list[datetime]:
     return [from_iso(r["ts"]) for r in rows(conn.execute("SELECT ts FROM crawl_metrics WHERE ts > ? ORDER BY ts", (to_iso(since),)))]
 
 
-def metric_summary(conn, since: datetime) -> dict:
-    r = row(conn.execute(
-        "SELECT COUNT(*) AS total, "
-        "SUM(CASE WHEN outcome = 'ok' THEN 1 ELSE 0 END) AS ok, "
-        "SUM(CASE WHEN outcome = 'error' THEN 1 ELSE 0 END) AS error, "
-        "SUM(CASE WHEN outcome = 'blocked' THEN 1 ELSE 0 END) AS blocked, "
-        "SUM(changed) AS changed, AVG(latency_ms) AS avg_latency_ms "
-        "FROM crawl_metrics WHERE ts > ?",
-        (to_iso(since),),
-    ))
+def metric_summary(conn, since: datetime, endpoint: str | None = None) -> dict:
+    """요청 지표. 오류율 = (오류 + 차단) / 전체."""
+    sql = ("SELECT COUNT(*) AS total, "
+           "SUM(CASE WHEN outcome = 'ok' THEN 1 ELSE 0 END) AS ok, "
+           "SUM(CASE WHEN outcome = 'error' THEN 1 ELSE 0 END) AS error, "
+           "SUM(CASE WHEN outcome = 'blocked' THEN 1 ELSE 0 END) AS blocked, "
+           "SUM(changed) AS changed, AVG(latency_ms) AS avg_latency_ms, MAX(latency_ms) AS max_latency_ms "
+           "FROM crawl_metrics WHERE ts > ?")
+    args: list = [to_iso(since)]
+    if endpoint:
+        sql += " AND endpoint = ?"
+        args.append(endpoint)
+    r = row(conn.execute(sql, args))
     total = r["total"] or 0
     return {
         "requests": total,
@@ -180,12 +189,23 @@ def metric_summary(conn, since: datetime) -> dict:
         "changed": r["changed"] or 0,
         "error_rate": round(((r["error"] or 0) + (r["blocked"] or 0)) / total, 4) if total else 0.0,
         "avg_latency_ms": round(r["avg_latency_ms"], 1) if r["avg_latency_ms"] is not None else None,
+        "max_latency_ms": r["max_latency_ms"],
     }
+
+
+def metric_by_endpoint(conn, since: datetime) -> dict:
+    eps = [r["endpoint"] for r in rows(conn.execute("SELECT DISTINCT endpoint FROM crawl_metrics WHERE ts > ?", (to_iso(since),)))]
+    return {ep: metric_summary(conn, since, ep) for ep in eps}
+
+
+def mismatched_targets(conn) -> list[dict]:
+    return rows(conn.execute(
+        "SELECT movie_no, theater_code, scn_date, site_mismatch, last_ok_at FROM crawl_targets WHERE site_mismatch IS NOT NULL"))
 
 
 def recent_errors(conn, limit: int = 10) -> list[dict]:
     return rows(conn.execute(
-        "SELECT ts, movie_no, theater_code, scn_date, outcome, http_status, error FROM crawl_metrics "
+        "SELECT ts, endpoint, movie_no, theater_code, scn_date, outcome, http_status, error FROM crawl_metrics "
         "WHERE outcome != 'ok' ORDER BY id DESC LIMIT ?", (limit,)))
 
 

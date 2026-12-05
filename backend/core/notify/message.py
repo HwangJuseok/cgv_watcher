@@ -62,8 +62,9 @@ def build_item(n: dict, names: dict, template: str) -> Item:
         url = booking_url(template, p["movie_no"], p["theater_code"], p["scn_date"])
         return Item(kind, title, lines, url)
     if kind == "new_movie":
+        types = ", ".join(label(t) for t in p.get("screen_types", []))
         return Item(kind, f"새 특별관 영화: {p.get('movie_name') or p.get('movie_no')}",
-                    [f"{label(p.get('screen_type', ''))} 회차 확인 · {p.get('theater_name', '')}".strip()], None)
+                    [f"CGV 특별관 목록에 등록됨: {types}"], None)
     if kind == "rule_expired":
         return Item(kind, "감시 규칙 만료", [p.get("summary", ""), p.get("reason", "")], None)
     if kind == "test":

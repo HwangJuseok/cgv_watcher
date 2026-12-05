@@ -86,20 +86,22 @@ def validate(conn, *, movie_mode, movies, theaters, screen_types, date_cond, tim
         if not movies:
             raise RuleError("영화를 1개 이상 골라야 합니다")
         known = {r["movie_no"] for r in rows(conn.execute(
-            f"SELECT movie_no FROM movies WHERE movie_no IN ({','.join('?' * len(movies))})", movies))}
+            f"SELECT movie_no FROM movies WHERE active = 1 AND needs_review = 0 AND movie_no IN ({','.join('?' * len(movies))})",
+            movies))}
         missing = [m for m in movies if m not in known]
         if missing:
-            raise RuleError(f"카탈로그에 없는 영화 코드: {', '.join(missing)}")
+            raise RuleError(f"CGV 영화 목록에 없거나 상영이 끝난 영화: {', '.join(missing)}")
     else:
         movies = []
     theaters = sorted(set(theaters or []))
     if not theaters:
         raise RuleError("극장을 1개 이상 골라야 합니다")
     known_t = {r["code"] for r in rows(conn.execute(
-        f"SELECT code FROM theaters WHERE code IN ({','.join('?' * len(theaters))})", theaters))}
+        f"SELECT code FROM theaters WHERE active = 1 AND needs_review = 0 AND code IN ({','.join('?' * len(theaters))})",
+        theaters))}
     missing_t = [t for t in theaters if t not in known_t]
     if missing_t:
-        raise RuleError(f"카탈로그에 없는 극장 코드: {', '.join(missing_t)}")
+        raise RuleError(f"CGV 극장 목록에 없는 극장: {', '.join(missing_t)}")
     screen_types = sorted(set(screen_types or []))
     if not screen_types:
         raise RuleError("상영관 종류를 1개 이상 골라야 합니다")
@@ -119,15 +121,25 @@ def validate(conn, *, movie_mode, movies, theaters, screen_types, date_cond, tim
                 date_cond=cond, time_from=tf, time_to=tt, notify_mode=notify_mode)
 
 
-def create(conn, user_id: int, source: str, now: datetime, **fields) -> Rule:
-    v = validate(conn, **fields)
+def create(conn, user_id: int, source: str, now: datetime, *, status: str = "active", skip_validation: bool = False,
+           **fields) -> Rule:
+    """skip_validation은 이관 스크립트가 '확인 필요' 규칙(카탈로그와 안 맞는 코드)을 그대로 보존할 때만 쓴다."""
+    v = _loose(fields) if skip_validation else validate(conn, **fields)
     r = row(conn.execute(
         "INSERT INTO watch_rules (user_id, movie_mode, movies, theaters, screen_types, date_cond, time_from, time_to, "
-        "notify_mode, status, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?) RETURNING id",
+        "notify_mode, status, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         (user_id, v["movie_mode"], json.dumps(v["movies"]), json.dumps(v["theaters"]), json.dumps(v["screen_types"]),
-         json.dumps(v["date_cond"].to_dict()), v["time_from"], v["time_to"], v["notify_mode"], source, to_iso(now), to_iso(now)),
+         json.dumps(v["date_cond"].to_dict()), v["time_from"], v["time_to"], v["notify_mode"], status, source,
+         to_iso(now), to_iso(now)),
     ))
     return get(conn, r["id"])
+
+
+def _loose(f: dict) -> dict:
+    cond = f["date_cond"] if isinstance(f["date_cond"], DateCondition) else DateCondition.from_dict(f["date_cond"])
+    return dict(movie_mode=f["movie_mode"], movies=sorted(set(f["movies"])), theaters=sorted(set(f["theaters"])),
+                screen_types=sorted(set(f["screen_types"])), date_cond=cond, time_from=f.get("time_from"),
+                time_to=f.get("time_to"), notify_mode=f["notify_mode"])
 
 
 def update(conn, rule_id: int, now: datetime, **fields) -> Rule:
@@ -135,7 +147,7 @@ def update(conn, rule_id: int, now: datetime, **fields) -> Rule:
     v = validate(conn, **fields)
     conn.execute(
         "UPDATE watch_rules SET movie_mode = ?, movies = ?, theaters = ?, screen_types = ?, date_cond = ?, time_from = ?, "
-        "time_to = ?, notify_mode = ?, status = CASE WHEN status = 'expired' THEN 'active' ELSE status END, "
+        "time_to = ?, notify_mode = ?, status = CASE WHEN status IN ('expired', 'needs_review') THEN 'active' ELSE status END, "
         "expired_reason = NULL, initial_checked_at = NULL, updated_at = ? WHERE id = ?",
         (v["movie_mode"], json.dumps(v["movies"]), json.dumps(v["theaters"]), json.dumps(v["screen_types"]),
          json.dumps(v["date_cond"].to_dict()), v["time_from"], v["time_to"], v["notify_mode"], to_iso(now), rule_id),
@@ -144,7 +156,7 @@ def update(conn, rule_id: int, now: datetime, **fields) -> Rule:
 
 
 def set_status(conn, rule_id: int, status: str, now: datetime, reason: str | None = None) -> None:
-    if status not in ("active", "paused", "expired"):
+    if status not in ("active", "paused", "expired", "needs_review"):
         raise RuleError(status)
     conn.execute(
         "UPDATE watch_rules SET status = ?, expired_reason = ?, updated_at = ?, "
@@ -168,7 +180,8 @@ def get(conn, rule_id: int) -> Rule | None:
 
 def list_for_user(conn, user_id: int) -> list[Rule]:
     return [Rule.from_row(r) for r in rows(conn.execute(
-        "SELECT * FROM watch_rules WHERE user_id = ? ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, id DESC",
+        "SELECT * FROM watch_rules WHERE user_id = ? ORDER BY CASE status WHEN 'needs_review' THEN 0 WHEN 'active' THEN 1 "
+        "WHEN 'paused' THEN 2 ELSE 3 END, id DESC",
         (user_id,)))]
 
 
