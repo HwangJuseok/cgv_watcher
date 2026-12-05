@@ -67,6 +67,52 @@ deploy/launchd/manage.sh uninstall        # 전부 중지하고 제거
    - 전원 연결 중 저전력 모드는 끄세요(타이머가 늦어질 수 있음).
    - macOS 업데이트 자동 재시작 뒤에는 로그인 전까지 멈춥니다.
 
+### 운영 반영과 되돌리기
+
+운영(launchd)은 이 저장소 폴더(`~/Projects/cgv_watcher`)의 코드를 그대로 실행합니다. 새 버전을 올릴 때:
+
+```bash
+cd ~/Projects/cgv_watcher
+# 1) 운영 DB 백업 (실행 중에도 안전한 sqlite 백업)
+mkdir -p data/backups
+sqlite3 data/cgv_watcher.db ".backup data/backups/cgv_watcher-before-$(date +%Y%m%d-%H%M%S).db"
+# 2) 지금 돌고 있는 커밋을 적어 둔다 (되돌릴 때 씀)
+git rev-parse --short HEAD
+# 3) 새 코드로 바꾸고 웹 빌드
+git fetch origin && git checkout --detach <브랜치나 커밋>   # 예: origin/stage2-web
+backend/.venv/bin/pip install -r backend/requirements.txt   # 의존성이 바뀐 경우만
+(cd web && npm ci && npm run build)
+backend/.venv/bin/python -m pytest -q tests
+# 4) 다시 시작하고 확인
+deploy/launchd/manage.sh restart && deploy/launchd/manage.sh status
+curl -s http://127.0.0.1:8000/healthz          # {"ok":true}
+deploy/launchd/manage.sh logs worker           # "감시 시작", 요청 계획 갱신 줄 확인
+```
+
+**되돌리기** (새 버전에서 문제가 생겼을 때):
+
+```bash
+cd ~/Projects/cgv_watcher
+git checkout --detach <2)에서 적어 둔 커밋>
+(cd web && npm run build)                       # 그 커밋에 web/이 없으면 생략(api가 웹 없이 뜸)
+deploy/launchd/manage.sh restart
+```
+
+- DB 구조가 바뀌지 않았으면(`sqlite3 data/cgv_watcher.db "pragma user_version"` 값이 같으면) 코드만 되돌리면 됩니다. 이후 쌓인 기록도 그대로 남습니다.
+- DB 구조가 바뀐 버전(마이그레이션)을 되돌릴 때만 DB도 백업으로 되돌립니다. 이 경우 백업 이후 기록(규칙·알림 내역 등)은 사라집니다.
+  ```bash
+  deploy/launchd/manage.sh uninstall                         # 세 프로세스를 모두 멈춘다
+  cp data/backups/<백업 파일>.db data/cgv_watcher.db && rm -f data/cgv_watcher.db-wal data/cgv_watcher.db-shm
+  git checkout --detach <이전 커밋>
+  deploy/launchd/manage.sh install
+  ```
+
+반영 기록:
+
+| 날짜 | 이전 → 새 커밋 | 백업 | DB 구조 |
+|---|---|---|---|
+| 2026-12-05 13:12 | de4951d(stage1-backend) → 3f8a5e2(stage2-web) | data/backups/cgv_watcher-before-stage2-20261205-131136.db | 변경 없음(user_version 5) |
+
 ## 처음 쓰는 순서
 
 1. 봇에서 `/start` → 답장에 텔레그램 ID가 보입니다. `.env`의 `ADMIN_TELEGRAM_IDS`에 넣고 worker·api·bot을 다시 시작합니다.
@@ -133,7 +179,8 @@ CGV 극장 목록에서 `0013 용산아이파크몰`과 `P013 씨네드쉐프 �
 | `DATE_SIGNAL_BUDGET_PER_HOUR` | 60 | 날짜 목록 확인 최대 요청/시간 (쌍이 많으면 간격이 늘어남) |
 | `SWEEP_INTERVAL_SEC` | 1800 | 공개된 날짜 전체 점검 간격 |
 | `DATE_LIST_MAX_PAIRS` | 30 | (신호 방식이 꺼졌을 때) 하루 1회 날짜 목록을 받을 쌍 최대 수 |
-| `APNS_*`, `WEBPUSH_*`, `VAPID_*` | 꺼짐 | 3단계·2단계에서 설정 |
+| `APNS_*`, `WEBPUSH_*`, `VAPID_*` | 꺼짐 | 3단계·2단계에서 설정. `VAPID_SUBJECT`는 `mailto:주소` 형식 |
+| `WEB_BASE_URL` | — | 웹 앱 주소(HTTPS). 있으면 봇 `/link` 답장에 원탭 로그인 링크(같은 코드, 5분, 1회용) |
 
 ## 감지 방식
 
