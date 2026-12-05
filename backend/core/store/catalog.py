@@ -142,6 +142,15 @@ def sync_movies(conn, items, special: dict[str, set[str]], now: datetime) -> dic
     return out
 
 
+def add_movie_from_list(conn, item, types: list[str], now: datetime) -> None:
+    """특별관 목록에서 처음 본 영화(전체 목록 동기화 전)를 카탈로그에 추가. 다음 본 동기화가 전체 목록과 맞춘다."""
+    conn.execute(
+        "INSERT INTO movies (movie_no, name, source, active, name_verified, special_types, booking_rate, first_special_seen_at, "
+        "last_synced_at, created_at, updated_at) VALUES (?, ?, 'cgv', 1, 1, ?, ?, ?, ?, ?, ?) ON CONFLICT (movie_no) DO NOTHING",
+        (item.movie_no, item.name, json.dumps(types), item.booking_rate, to_iso(now), to_iso(now), to_iso(now), to_iso(now)),
+    )
+
+
 def add_movie(conn, movie_no: str, name: str, source: str, now: datetime, created_by: int | None = None, *,
               needs_review: bool = True) -> tuple[dict, bool]:
     """동기화 밖에서 영화를 만드는 유일한 경로(이관 스크립트, 테스트). 기본은 '확인 필요'."""

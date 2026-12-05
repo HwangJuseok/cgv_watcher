@@ -329,6 +329,26 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (movie_no, theater_code)
     );
     """,
+    # v5: 날짜 목록 신호 방식 — (영화, 극장)별 날짜 목록 상태, 운영 관측 기록(시뮬레이션 가정 재검증용)
+    """
+    ALTER TABLE bookable_dates ADD COLUMN status TEXT NOT NULL DEFAULT 'ok';
+    ALTER TABLE bookable_dates ADD COLUMN fail_streak INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE bookable_dates ADD COLUMN next_check_at TEXT;
+    ALTER TABLE bookable_dates ADD COLUMN mixed_until TEXT;
+    ALTER TABLE bookable_dates ADD COLUMN mixed_reason TEXT;
+    ALTER TABLE bookable_dates ADD COLUMN empty_hits INTEGER NOT NULL DEFAULT 0;
+    -- kind: date_initial / date_added / date_removed / special_added / special_removed / detected / mixed / fallback / recovered
+    CREATE TABLE observations (
+        id INTEGER PRIMARY KEY,
+        ts TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        movie_no TEXT,
+        theater_code TEXT,
+        scn_date TEXT,
+        detail TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX idx_observations_ts ON observations(ts);
+    """,
 ]
 
 

@@ -68,6 +68,13 @@ class Settings:
     # 카탈로그 동기화(지역·극장·영화·특별관 목록): 하루 최대 2회, 한국 시간 "HH:MM"
     catalog_sync_times: tuple[str, ...] = ("06:10",)
     catalog_min_gap_hours: float = 6.0  # 재시작·실패 재시도를 포함해 동기화 시도 사이 최소 간격
+    special_sync_times: tuple[str, ...] = ("11:10", "15:10", "19:10")  # 특별관 영화 목록만 추가로 받는 시각(최대 3)
+    # 날짜 목록 신호 방식
+    signal_enabled: bool = True
+    schedule_max_per_hour: int = 60  # 회차 조회(searchSchByMov) 전용 상한. 전체 상한 안에서 따로 강제
+    date_signal_min_interval_min: float = 5.0  # 쌍별 날짜 목록 확인 최소 간격
+    date_signal_budget_per_hour: int = 60  # 날짜 목록 확인에 쓰는 최대 요청/시간 (간격 = max(최소, 쌍 수 × 60 / 예산))
+    sweep_interval_sec: int = 1800  # 일정이 공개된 날짜의 전체 점검 간격(특별관 나중 추가·새 회차 대비)
     date_list_max_pairs: int = 30  # 동기화 1회에 예매 가능 날짜를 받아 올 (영화, 극장) 쌍 최대 수
     date_list_max_age_hours: float = 36.0  # 이보다 오래된 날짜 정보는 우선순위 계산에 쓰지 않음
 
@@ -119,6 +126,13 @@ def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
         hh, _, mm = t.partition(":")
         if not (hh.isdigit() and mm.isdigit() and int(hh) < 24 and int(mm) < 60):
             raise ValueError(f"CATALOG_SYNC_TIMES 형식 오류: {t}")
+    special_times = tuple(x.strip() for x in (_env(env, "SPECIAL_SYNC_TIMES", "11:10,15:10,19:10") or "").split(",") if x.strip())
+    if len(special_times) > 3 or len(sync_times) + len(special_times) > 4:
+        raise ValueError("특별관 목록 동기화는 하루 3~4회까지입니다 (CATALOG_SYNC_TIMES + SPECIAL_SYNC_TIMES ≤ 4)")
+    for t in special_times:
+        hh, _, mm = t.partition(":")
+        if not (hh.isdigit() and mm.isdigit() and int(hh) < 24 and int(mm) < 60):
+            raise ValueError(f"SPECIAL_SYNC_TIMES 형식 오류: {t}")
     token = _env(env, "TELEGRAM_BOT_TOKEN")
     if token and token.startswith("여기에"):
         token = None
@@ -145,6 +159,12 @@ def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
         target_error_alert_threshold=_int(env, "CGV_TARGET_ERROR_ALERT_THRESHOLD", 5),
         catalog_sync_times=sync_times,
         catalog_min_gap_hours=max(4.0, _float(env, "CATALOG_MIN_GAP_HOURS", 6.0)),
+        special_sync_times=special_times,
+        signal_enabled=_bool(env, "DATE_SIGNAL_ENABLED", True),
+        schedule_max_per_hour=_int(env, "CGV_SCHEDULE_MAX_PER_HOUR", 60),
+        date_signal_min_interval_min=max(3.0, _float(env, "DATE_SIGNAL_MIN_INTERVAL_MIN", 5.0)),
+        date_signal_budget_per_hour=_int(env, "DATE_SIGNAL_BUDGET_PER_HOUR", 60),
+        sweep_interval_sec=_int(env, "SWEEP_INTERVAL_SEC", 1800),
         date_list_max_pairs=max(0, _int(env, "DATE_LIST_MAX_PAIRS", 30)),
         date_list_max_age_hours=_float(env, "DATE_LIST_MAX_AGE_HOURS", 36.0),
         batch_window_sec=_float(env, "NOTIFY_BATCH_WINDOW_SEC", 5.0),

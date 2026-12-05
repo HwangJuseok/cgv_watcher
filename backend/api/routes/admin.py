@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from ...core.status import block_info
 from ...core.store import catalog, crawl, kv
 from ...core.store import events as ev_store
-from ...core.timeutil import utcnow
+from ...core.timeutil import to_iso, utcnow
 from ..deps import admin_user, get_conn, get_settings
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -39,6 +39,7 @@ def stats(user=Depends(admin_user), conn=Depends(get_conn), settings=Depends(get
             "fail_streak": kv.get(conn, "catalog_fail_streak", 0),
             "recent_syncs": catalog.last_syncs(conn, 5),
         },
+        "signal": _signal_stats(conn, settings, now),
         # 참고: 요청 극장 회차는 없고 다른 극장 회차만 온 조회 대상(정상 대기 상태, 경고 아님)
         "other_site_only_targets": crawl.mismatched_targets(conn),
         "block": {"active": block_info(conn, now), "state": kv.get(conn, "cgv_block")},
@@ -53,3 +54,25 @@ def stats(user=Depends(admin_user), conn=Depends(get_conn), settings=Depends(get
 @router.get("/screen-grades")
 def grades(user=Depends(admin_user), conn=Depends(get_conn)):
     return catalog.list_grades(conn)
+
+
+def _signal_stats(conn, settings, now):
+    from ...core import planner
+    from ...core.store import signal as sig_store
+
+    pairs = sig_store.pairs(conn)
+    states = {}
+    for r in pairs.values():
+        st = "mixed" if r.get("mixed_until") and r["mixed_until"] > to_iso(now) else r["status"]
+        states[st] = states.get(st, 0) + 1
+    return {
+        "enabled": settings.signal_enabled,
+        "schedule_max_per_hour": settings.schedule_max_per_hour,
+        "pairs": len(pairs),
+        "pair_states": states,
+        "date_check_interval_min": round(planner.date_check_interval_min(len(pairs), settings), 1),
+        "sweep_interval_min": settings.sweep_interval_sec // 60,
+        "mixed": [{"movie_no": k[0], "theater_code": k[1], "reason": r["mixed_reason"], "until": r["mixed_until"]}
+                  for k, r in pairs.items() if r.get("mixed_until")],
+        "observations_24h": sig_store.observation_counts(conn, now - timedelta(hours=24)),
+    }

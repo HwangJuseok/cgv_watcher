@@ -76,6 +76,10 @@ async def main():
                 r = await engine.sync_catalog()
                 log.log(logging.INFO if r["ok"] else logging.WARNING, "카탈로그 동기화: %s",
                         {k: v for k, v in r.items() if k != "requests"})
+            elif engine.special_due():
+                r = await engine.sync_special()
+                log.log(logging.INFO if r["ok"] else logging.WARNING, "특별관 목록 갱신: %s",
+                        {k: v for k, v in r.items() if k != "requests"})
             engine.replan(utcnow())
             r = await engine.poll_once()
             if r:

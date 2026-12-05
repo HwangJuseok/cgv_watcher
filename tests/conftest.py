@@ -32,7 +32,9 @@ EMPTY = "searchSchByMov_empty_data.json"
 
 @pytest.fixture
 def settings(tmp_path):
-    s = load_settings({"DB_PATH": str(tmp_path / "t.db"), "TELEGRAM_BOT_TOKEN": "", "ADMIN_TELEGRAM_IDS": "999"}, dotenv=False)
+    # 기존 테스트는 현행 방식(우선순위 회차 조회)을 검증한다. 날짜 목록 신호 방식은 test_signal.py에서 켠다.
+    s = load_settings({"DB_PATH": str(tmp_path / "t.db"), "TELEGRAM_BOT_TOKEN": "", "ADMIN_TELEGRAM_IDS": "999",
+                       "DATE_SIGNAL_ENABLED": "false"}, dotenv=False)
     return s
 
 
@@ -99,7 +101,7 @@ class FakeCgv:
         q = self.responses.get(key)
         if q:
             return q.pop(0) if len(q) > 1 else q[0]
-        return self.default
+        return self.default(key) if callable(self.default) else self.default
 
 
 def ok(payload) -> FetchResult:
@@ -185,3 +187,14 @@ def make_rule(conn, user_id, now=KST_BASE, **kw):
 
 def with_settings(s, **kw):
     return replace(s, **kw)
+
+
+def own_rows(**fields):
+    """요청 키(영화, 극장, 날짜)에 맞는 회차 응답을 만드는 가짜 CGV 기본 응답 함수."""
+    def make(key):
+        m, t, d = key
+        p = copy.deepcopy(load_fixture(ODYSSEY))
+        for it in p["data"]:
+            it.update({"movNo": m, "siteNo": t, "siteNm": "테스트 극장", "scnYmd": d, **fields})
+        return ok(p)
+    return make

@@ -189,3 +189,40 @@ async def test_date_list_lowers_priority_in_engine(conn, settings, clock, fake_c
     assert before["20261216"] == "cold" and after["20261216"] == "cold"
     assert after["20261223"] == "hot" and after["20261224"] == "hot"  # 공개된 마지막 날(12/22) 다음 1~2일
     assert after["20261207"] == "cold" and before["20261207"] == "warm"  # 공개 범위 안인데 상영 없는 날
+
+
+async def test_special_lists_refreshed_three_extra_times_a_day(conn, settings, clock, fake_cgv, alerter):
+    """본 동기화(06:10) 외에 11:10·15:10·19:10 특별관 목록만 다시 받는다(요청 4건씩).
+    낮에 IMAX 목록에 새로 오른 영화가 그날 바로 반영되고, 새 특별관 영화 알림이 나간다."""
+    u = seed_user(conn, "111", new_movie_alert=True)
+    eng = make_engine(conn, settings, fake_cgv, alerter, clock)
+    await eng.sync_catalog()  # 12/05 21:00 KST 기준선
+    runs = []
+    for _ in range(6 * 24):  # 하루 동안 10분마다 확인
+        clock.advance(minutes=10)
+        if eng.catalog_due():
+            await eng.sync_catalog()
+            runs.append(("full", f"{clock().astimezone(settings.tz):%H:%M}"))
+        elif eng.special_due():
+            if len([r for r in runs if r[0] == "special"]) == 1:  # 두 번째 특별관 갱신 직전에 IMAX 목록에 새 영화
+                p = copy.deepcopy(load_fixture(MOVIES_IMAX))
+                p["data"].append({"coCd": "A420", "movNo": "30001943", "movNm": "어벤져스-둠스데이"})
+                fake_cgv.catalog[("CUST_EXPO_MOVTYP_CD", "04")] = ok(p)
+            r = await eng.sync_special()
+            runs.append(("special", f"{clock().astimezone(settings.tz):%H:%M}"))
+    assert runs == [("full", "06:10"), ("special", "11:10"), ("special", "15:10"), ("special", "19:10")]
+    assert "IMAX" in catalog.get_movie(conn, "30001943")["special_types"]
+    # 이 가짜 세계에서는 4DX·SCREENX 목록이 비어 있어 둠스데이는 기준선 때 특별관 영화가 아니었다
+    # → 낮에 IMAX 목록에 오른 순간 '새 특별관 영화'. 카탈로그에 없던 영화(30008888)도 마찬가지
+    p = copy.deepcopy(load_fixture(MOVIES_IMAX))
+    p["data"].append({"coCd": "A420", "movNo": "30008888", "movNm": "새 IMAX 영화"})
+    fake_cgv.catalog[("CUST_EXPO_MOVTYP_CD", "04")] = ok(p)
+    clock.advance(days=1)
+    clock.t = clock.t.replace(hour=2, minute=11)  # 11:11 KST
+    assert eng.special_due()
+    r = await eng.sync_special()
+    assert r["ok"] and catalog.get_movie(conn, "30008888")["special_types"] == '["IMAX"]'
+    got = [x[0] for x in conn.execute(
+        "SELECT e.movie_no FROM notifications n JOIN events e ON e.id = n.event_id WHERE n.user_id = ? AND e.kind = 'new_movie'",
+        (u["id"],))]
+    assert sorted(got) == ["30001943", "30008888"]

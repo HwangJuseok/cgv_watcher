@@ -138,7 +138,8 @@ async def run(engine, now: datetime | None = None) -> dict:
             movies_map = catalog.movies_by_no(conn)
             for eid in new_events:
                 matcher.match_event(conn, ev_store.get_event(conn, eid), rules, movies_map, s, finished)
-    detail["date_lists"] = await _sync_dates(engine, request)
+    # 신호 방식이 켜져 있으면 날짜 목록은 엔진이 쌍별로 자주 확인하므로 여기서는 생략
+    detail["date_lists"] = {"skipped": "신호 방식"} if s.signal_enabled else await _sync_dates(engine, request)
     with tx(conn):
         conn.execute("UPDATE catalog_syncs SET detail = ? WHERE id = (SELECT MAX(id) FROM catalog_syncs)",
                      (json.dumps(detail, ensure_ascii=False),))
@@ -146,6 +147,116 @@ async def run(engine, now: datetime | None = None) -> dict:
              len(regions), len(theaters), len(t_res["added"]), len(t_res["deactivated"]), len(all_items),
              len(m_res["added"]), len(m_res["deactivated"]), len(new_events), " (기준선)" if baseline is None else "")
     return {"ok": True, **detail}
+
+
+def special_last_slot(now: datetime, settings) -> datetime | None:
+    local = now.astimezone(settings.tz)
+    best = None
+    for day_offset in (0, -1):
+        base = (local + timedelta(days=day_offset)).replace(second=0, microsecond=0)
+        for t in settings.special_sync_times:
+            hh, mm = (int(x) for x in t.split(":"))
+            slot = base.replace(hour=hh, minute=mm)
+            if slot <= local and (best is None or slot > best):
+                best = slot
+    return best
+
+
+def special_due(conn, settings, now: datetime) -> bool:
+    """특별관 영화 목록만 다시 받을 때인지 (본 동기화 06:10 외 하루 최대 3회, 시도 간 최소 3시간)."""
+    if not settings.special_sync_times or catalog.last_successful_sync(conn) is None:
+        return False
+    last = max(filter(None, (from_iso(kv.get(conn, "special_last_attempt")), from_iso(kv.get(conn, "catalog_last_attempt")))),
+               default=None)
+    slot = special_last_slot(now, settings)
+    if slot is None or (last and now - last < timedelta(hours=3)):
+        return False
+    return last is None or last < slot
+
+
+async def run_special(engine) -> dict:
+    """특별관 필터 목록(IMAX/SCREENX/4DX/DOLBY)만 받아 영화의 특별관 종류를 갱신한다. 요청 4건.
+    낮에 특별관 목록에 새로 추가된 영화가 다음 날까지 점검에서 빠지지 않게 하기 위함."""
+    conn, s = engine.conn, engine.s
+    now = engine.clock()
+    with tx(conn):
+        kv.put(conn, "special_last_attempt", to_iso(now), now)
+    detail: dict = {"requests": []}
+
+    async def request(label, fn):
+        await engine.wait_for_slot()
+        t = engine.clock()
+        engine.limiter.record(t.timestamp())
+        res = await fn()
+        with tx(conn):
+            crawl.record_metric(conn, t, None, res.outcome.value, res.http_status, res.latency_ms, None, False, res.error,
+                                endpoint="searchAtktTopPostrList")
+        detail["requests"].append({"label": label, "outcome": res.outcome.value, "http_status": res.http_status})
+        if res.outcome == Outcome.BLOCKED:
+            await engine._enter_block(engine.clock(), f"특별관 목록 {label}: {res.error}")
+            raise SyncAborted(f"{label} 차단")
+        if res.outcome != Outcome.OK:
+            raise SyncAborted(f"{label} 오류: {res.error}")
+        return res.payload
+
+    special: dict[str, set[str]] = {}
+    items = {}
+    try:
+        for div, attr, typ in MOVIE_FILTERS:
+            for it in parse_movies(await request(f"{typ} 영화", lambda d=div, a=attr: engine.client.movie_list(d, a)),
+                                   require_min=False):
+                special.setdefault(it.movie_no, set()).add(typ)
+                items[it.movie_no] = it
+    except (SyncAborted, ParseError) as e:
+        log.warning("특별관 목록 갱신 실패: %s — 이전 목록을 계속 씁니다", e)
+        return {"ok": False, "error": str(e), **detail}
+
+    finished = engine.clock()
+    from ..core.store import signal as sig_store
+    new_events, changes = [], []
+    with tx(conn):
+        baseline = kv.get(conn, "catalog_baseline_at")
+        for m in catalog.list_movies(conn):
+            before = set(json.loads(m["special_types"] or "[]"))
+            after = special.get(m["movie_no"], set())
+            if before == after:
+                continue
+            conn.execute("UPDATE movies SET special_types = ?, updated_at = ? WHERE movie_no = ?",
+                         (json.dumps(sorted(after)), to_iso(finished), m["movie_no"]))
+            if after - before:
+                sig_store.observe(conn, finished, "special_added", m["movie_no"], None, None, types=sorted(after - before))
+            if before - after:
+                sig_store.observe(conn, finished, "special_removed", m["movie_no"], None, None, types=sorted(before - after))
+            changes.append((m["movie_no"], sorted(before), sorted(after)))
+            if after and not before and m["first_special_seen_at"] is None:
+                conn.execute("UPDATE movies SET first_special_seen_at = ? WHERE movie_no = ?", (to_iso(finished), m["movie_no"]))
+                if baseline:
+                    eid = ev_store.create_event(conn, kind="new_movie", dedup_key=f"newmovie:{m['movie_no']}",
+                                                payload={"movie_no": m["movie_no"], "movie_name": m["name"],
+                                                         "screen_types": sorted(after)}, now=finished, movie_no=m["movie_no"])
+                    if eid:
+                        new_events.append(eid)
+        # 카탈로그에 아직 없는 영화가 특별관 목록에 나타나면 추가(다음 본 동기화에서 전체 목록과 맞춤)
+        known = {m["movie_no"] for m in catalog.list_movies(conn)}
+        for no, it in items.items():
+            if no not in known:
+                catalog.add_movie_from_list(conn, it, sorted(special[no]), finished)
+                sig_store.observe(conn, finished, "special_added", no, None, None, types=sorted(special[no]), new_movie=True)
+                if baseline:
+                    eid = ev_store.create_event(conn, kind="new_movie", dedup_key=f"newmovie:{no}",
+                                                payload={"movie_no": no, "movie_name": it.name,
+                                                         "screen_types": sorted(special[no])}, now=finished, movie_no=no)
+                    if eid:
+                        new_events.append(eid)
+        if changes:
+            kv.put(conn, "catalog_version", int(kv.get(conn, "catalog_version", 0)) + 1, finished)
+        if new_events:
+            rules = rule_store.list_active(conn)
+            movies_map = catalog.movies_by_no(conn)
+            for eid in new_events:
+                matcher.match_event(conn, ev_store.get_event(conn, eid), rules, movies_map, s, finished)
+    log.info("특별관 목록 갱신: 바뀐 영화 %d편, 새 특별관 영화 %d편", len(changes), len(new_events))
+    return {"ok": True, "changes": changes, "new_special": len(new_events), **detail}
 
 
 def watched_pairs(conn, settings) -> list[tuple[str, str]]:

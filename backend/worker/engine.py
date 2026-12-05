@@ -16,7 +16,9 @@ from ..core.db import tx
 from ..core.detector import diff
 from ..core.ratelimit import RateLimiter
 from ..core.screens import OTHER, classify
+from ..core.cgv.catalog_parser import parse_dates
 from ..core.store import catalog, crawl, kv
+from ..core.store import signal as sig_store
 from ..core.store import events as ev_store
 from ..core.store import rules as rule_store
 from ..core.timeutil import from_iso, local_today, to_iso, utcnow, ymd
@@ -40,11 +42,15 @@ class Engine:
         self.error_streak = 0
         self._req_ts: datetime | None = None
         self._fair = planner.FairQueue()  # 수요가 상한을 넘을 때 우선순위 가중 공정 분배
+        now = clock()
         if limiter is None:
-            now = clock()
             hist = [t.timestamp() for t in crawl.request_timestamps_since(conn, now - timedelta(hours=1))]
             limiter = RateLimiter(settings.request_min_interval_sec, settings.max_requests_per_hour, hist)
         self.limiter = limiter
+        # 회차 조회(searchSchByMov, Turnstile 처리가 붙은 요청) 전용 상한. 전체 상한 안에서 따로 강제한다.
+        hist_s = [t.timestamp() for t in crawl.request_timestamps_since(conn, now - timedelta(hours=1), "searchSchByMov")]
+        self.sch_limiter = RateLimiter(settings.request_min_interval_sec, settings.schedule_max_per_hour, hist_s)
+        self._pairs: set[tuple[str, str]] = set()  # 날짜 목록으로 지켜보는 (영화, 극장)
 
     # ── 차단 상태 ──
 
@@ -110,6 +116,19 @@ class Engine:
         now = now or self.clock()
         return not self.blocked_until(now) and catalog_sync.is_due(self.conn, self.s, now)
 
+    def special_due(self, now: datetime | None = None) -> bool:
+        from . import catalog_sync
+
+        now = now or self.clock()
+        return not self.blocked_until(now) and catalog_sync.special_due(self.conn, self.s, now)
+
+    async def sync_special(self) -> dict:
+        from . import catalog_sync
+
+        out = await catalog_sync.run_special(self)
+        self._rules_sig = None
+        return out
+
     async def sync_catalog(self) -> dict:
         from . import catalog_sync
 
@@ -132,65 +151,184 @@ class Engine:
                                           kv.get(self.conn, "catalog_baseline_at"))
         frontiers = crawl.schedule_frontiers(self.conn)
         with_sched = crawl.dates_with_schedule(self.conn)
-        bookable = catalog.fresh_bookable_dates(self.conn, now, self.s.date_list_max_age_hours)
         existing = crawl.all_targets(self.conn)
+        watched = {(k[0], k[1]) for k in targets}
         added = removed = 0
+        active: set = set()
+        modes = {"signal": 0, "fallback": 0, "skipped": 0}
         with tx(self.conn):
-            for key in targets:
-                pr = planner.priority_for(key, today, frontiers, with_sched, bookable)
+            if self.s.signal_enabled:
+                sig_store.ensure(self.conn, watched, now)
+            prows = sig_store.pairs(self.conn)
+            bookable = self._fallback_bookable(prows, now)
+            for key, tg in targets.items():
+                prow = prows.get((key[0], key[1]))
+                if self.s.signal_enabled and prow and prow["status"] == "new":
+                    modes["skipped"] += 1  # 첫 날짜 목록을 받을 때까지 회차 조회 보류(날짜 목록 확인이 먼저 나감)
+                    continue
+                if planner.signal_ready(prow, now, self.s, len(watched)):
+                    pr = planner.classify_signal(key, tg, prow, existing.get(key), with_sched, movies.get(key[0]))
+                    if pr is None:
+                        modes["skipped"] += 1  # 날짜 목록이 대신 지켜봄
+                        continue
+                    modes["signal"] += 1
+                else:
+                    pr = planner.priority_for(key, today, frontiers, with_sched, bookable)
+                    modes["fallback"] += 1
+                active.add(key)
                 streak = existing[key]["unchanged_streak"] if key in existing else 0
                 interval = planner.interval_for(pr, streak, self.s)
-                if key in existing:
+                if key in existing and pr != "trigger":
                     last = from_iso(existing[key]["last_polled_at"]) or now
                     # 연속 오류 중인 대상은 오류 백오프 간격을 유지한다(재계획이 백오프를 풀지 않도록)
                     due = last + timedelta(seconds=self._error_delay(interval, existing[key]["consecutive_errors"]))
                 else:
                     due = now
-                    added += 1
+                    added += key not in existing
                 crawl.upsert_target(self.conn, key, pr, interval, due, now)
             for key in existing:
-                if key not in targets:
+                if key not in active:
                     crawl.delete_target(self.conn, key)
                     removed += 1
             # 차단 백오프 중이면 새 대상도 백오프 이후로
             until = self.blocked_until(now)
             if until:
                 crawl.postpone_all(self.conn, until)
-        self._fair.forget(set(targets))
+        self._fair.forget(active)
+        self._pairs = watched if self.s.signal_enabled else set()
         self._rules_sig = sig
         self._last_plan_at = now
         if added or removed:
-            log.info("요청 계획 갱신: 대상 %d개 (추가 %d, 제거 %d)", len(targets), added, removed)
-        return {"targets": len(targets), "added": added, "removed": removed}
+            log.info("요청 계획 갱신: 회차 조회 대상 %d개 (추가 %d, 제거 %d) · 신호 %d, 현행 %d, 날짜 목록이 지켜봄 %d · 쌍 %d",
+                     len(active), added, removed, modes["signal"], modes["fallback"], modes["skipped"], len(watched))
+        return {"targets": len(active), "added": added, "removed": removed, **modes, "pairs": len(watched)}
+
+    def _fallback_bookable(self, prows: dict, now: datetime) -> dict:
+        """현행 방식 우선순위에 쓸 예매 가능 날짜. 섞인 쌍(다른 극장 날짜 포함)은 쓰지 않는다."""
+        out = {}
+        for k, r in prows.items():
+            if r["status"] != "ok" or (r.get("mixed_until") and from_iso(r["mixed_until"]) > now):
+                continue
+            if now - from_iso(r["synced_at"]) <= timedelta(hours=self.s.date_list_max_age_hours):
+                out[k] = r["dates"]
+        return out
 
     # ── 조회 ──
 
     def seconds_until_next(self, now: datetime) -> float:
-        """다음 조회까지 기다릴 초 (대상 마감, 차단, 속도 상한 중 가장 늦은 것)."""
+        """다음 요청까지 기다릴 초 (대상 마감, 날짜 목록 확인, 차단, 속도 상한 중)."""
         until = self.blocked_until(now)
         if until:
             return (until - now).total_seconds()
+        waits = []
         t = crawl.next_due(self.conn)
-        if not t:
+        if t:
+            waits.append(max((from_iso(t["next_due_at"]) - now).total_seconds(),
+                             self.sch_limiter.wait_time(now.timestamp())))
+        p = self._due_pair_row(None)
+        if p and p.get("next_check_at"):
+            waits.append((from_iso(p["next_check_at"]) - now).total_seconds())
+        if not waits:
             return 30.0
-        due_wait = (from_iso(t["next_due_at"]) - now).total_seconds()
-        return max(0.0, due_wait, self.limiter.wait_time(now.timestamp()))
+        return max(0.0, min(waits), self.limiter.wait_time(now.timestamp()))
+
+    def _due_pair_row(self, now: datetime | None) -> dict | None:
+        """다음에 날짜 목록을 확인할 (영화, 극장). now가 주어지면 그 시각까지 마감된 것만."""
+        if not self._pairs:
+            return None
+        best = None
+        for (m, t), r in sig_store.pairs(self.conn).items():
+            if (m, t) not in self._pairs or not r.get("next_check_at"):
+                continue
+            if now is not None and from_iso(r["next_check_at"]) > now:
+                continue
+            if best is None or r["next_check_at"] < best["next_check_at"]:
+                best = r
+        return best
 
     async def poll_once(self) -> dict | None:
-        """가능하면 대상 1건을 조회·처리한다. 조회하지 않았으면 None."""
+        """가능하면 요청 1건(날짜 목록 확인 또는 회차 조회)을 보내고 처리한다. 보내지 않았으면 None."""
         now = self.clock()
-        if self.blocked_until(now):
+        if self.blocked_until(now) or self.limiter.wait_time(now.timestamp()) > 0:
+            return None
+        if self.s.signal_enabled:
+            p = self._due_pair_row(now)
+            if p:
+                pair = (p["movie_no"], p["theater_code"])
+                self.limiter.record(now.timestamp())
+                result = await self.client.date_list(*pair)
+                return await self._process_date_list(pair, result, self.clock(), started_at=now)
+        if self.sch_limiter.wait_time(now.timestamp()) > 0:
             return None
         t = self._fair.pick(crawl.due_targets(self.conn, now),
                             lambda r: (r["movie_no"], r["theater_code"], r["scn_date"]))
         if not t:
             return None
-        if self.limiter.wait_time(now.timestamp()) > 0:
-            return None
         key = (t["movie_no"], t["theater_code"], t["scn_date"])
         self.limiter.record(now.timestamp())
+        self.sch_limiter.record(now.timestamp())
         result = await self.client.search_sch_by_mov(*key)
         return await self.process(key, t, result, self.clock(), started_at=now)
+
+    async def _process_date_list(self, pair, result: FetchResult, now: datetime, started_at: datetime) -> dict:
+        """날짜 목록 확인 결과 처리: 새 날짜 → 그 날짜만 즉시 회차 조회(trigger). 실패 → 그 쌍은 현행 방식."""
+        m, t = pair
+        summary = {"key": (m, t, "날짜목록"), "kind": "date_list", "outcome": result.outcome.value, "events": 0,
+                   "notifications": 0}
+        interval = timedelta(minutes=planner.date_check_interval_min(len(self._pairs), self.s))
+        dates = None
+        err = result.error
+        if result.outcome == Outcome.OK:
+            try:
+                dates = parse_dates(result.payload)
+            except ParseError as e:
+                err = f"파싱 실패: {e}"
+        with tx(self.conn):
+            crawl.record_metric(self.conn, started_at, (m, t, None),
+                                "ok" if dates is not None else result.outcome.value if result.outcome != Outcome.OK else "error",
+                                result.http_status, result.latency_ms, len(dates) if dates is not None else None,
+                                False, None if dates is not None else err, endpoint="searchSiteScnscYmdListByMov")
+            if dates is not None:
+                r = sig_store.save_ok(self.conn, m, t, dates, now, now + interval)
+                if r["initial"]:
+                    sig_store.observe(self.conn, now, "date_initial", m, t, None, dates=dates)
+                for d in r["added"]:
+                    sig_store.observe(self.conn, now, "date_added", m, t, d)
+                    # 이미 대상 행이 있으면 trigger로 바꿔 바로 조회. 없으면 다음 재계획에서 trigger로 생긴다.
+                    self.conn.execute(
+                        "UPDATE crawl_targets SET priority = 'trigger', next_due_at = ? "
+                        "WHERE movie_no = ? AND theater_code = ? AND scn_date = ?", (to_iso(now), m, t, d))
+                for d in r["removed"]:
+                    sig_store.observe(self.conn, now, "date_removed", m, t, d)
+                if r["recovered"]:
+                    sig_store.observe(self.conn, now, "recovered", m, t, None)
+                summary.update(dates=len(dates), added=r["added"], removed=r["removed"])
+                if r["added"] or r["initial"] or r["recovered"]:
+                    self._rules_sig = None
+            else:
+                prev = sig_store.get(self.conn, m, t)
+                fails = (prev["fail_streak"] if prev else 0) + 1
+                sig_store.save_failed(self.conn, m, t, now, now + min(timedelta(hours=1), interval * 2 ** min(5, fails)))
+                sig_store.observe(self.conn, now, "fallback", m, t, None, error=err)
+                summary["error"] = err
+                self._rules_sig = None
+        if dates is None:
+            if result.outcome == Outcome.BLOCKED:
+                await self._enter_block(now, f"날짜 목록 {err} ({m}/{t})")
+            else:
+                await self.alerter.alert(
+                    self.conn, "datelist_fallback",
+                    f"날짜 목록 요청 실패({m}/{t}): {err}\n이 (영화, 극장)은 현행 방식(우선순위 회차 조회)으로 자동 전환했습니다.",
+                    now, throttle_sec=6 * 3600)
+                self.error_streak += 1
+                if self.error_streak >= self.s.error_streak_block_threshold:
+                    self.error_streak = 0
+                    await self._enter_block(now, f"전체 연속 오류 {self.s.error_streak_block_threshold}회 (마지막: {err})")
+            summary["outcome"] = "blocked" if result.outcome == Outcome.BLOCKED else "error"
+        else:
+            self.error_streak = 0
+            await self._clear_block(now)
+        return summary
 
     async def process(self, key, target_row: dict, result: FetchResult, now: datetime,
                       started_at: datetime | None = None) -> dict:
@@ -294,11 +432,39 @@ class Engine:
             for eid in new_events:
                 n_notif += matcher.match_event(self.conn, ev_store.get_event(self.conn, eid), rules, movies, self.s, now)
 
+        # 날짜 목록 신호 검증: 목록에 있는 날짜인데 요청 극장 회차가 없으면 '섞임' 의심
+        prow = sig_store.get(self.conn, m, th) if self.s.signal_enabled else None
+        if prow and prow["status"] == "ok" and d in prow["dates"] and not showtimes:
+            reason = None
+            if mismatch:
+                reason = f"날짜 목록에 다른 극장({mismatch}) 날짜가 섞임"
+            elif target_row.get("priority") == "trigger" and sig_store.add_empty_hit(self.conn, m, th) >= 2:
+                # 날짜 목록에 새로 뜬 날짜를 처음 조회했는데 빈 응답인 경우만 센다(같은 날짜 반복 점검은 세지 않음)
+                reason = "날짜 목록에 있는 날짜 2곳 이상에서 회차가 없음"
+            if reason and sig_store.mark_mixed(self.conn, m, th, now + timedelta(hours=24), reason):
+                sig_store.observe(self.conn, now, "mixed", m, th, d, reason=reason)
+                log.warning("날짜 목록 섞임(%s/%s): %s — 24시간 동안 현행 방식으로 처리", m, th, reason)
+                self._rules_sig = None
+                prow = sig_store.get(self.conn, m, th)
+
+        # 오픈 감지 관측 기록(시뮬레이션 가정 재검증용): 어떤 경로로, 날짜 목록에 뜬 뒤 얼마 만에
+        for eid in new_events:
+            ev = ev_store.get_event(self.conn, eid)
+            if ev["kind"] in ("opened", "new_showtime"):
+                listed = sig_store.first_listed_at(self.conn, m, th, d)
+                sig_store.observe(self.conn, now, "detected", m, th, d, event=ev["kind"], screen_type=ev["screen_type"],
+                                  path=target_row.get("priority"), listed_at=listed,
+                                  since_listed_sec=(now - from_iso(listed)).total_seconds() if listed else None,
+                                  since_prev_poll_sec=latency)
+
         # 대상 상태와 다음 조회 시각
         frontiers = crawl.schedule_frontiers(self.conn)
         with_sched = crawl.dates_with_schedule(self.conn)
-        bookable = catalog.fresh_bookable_dates(self.conn, now, self.s.date_list_max_age_hours)
-        pr = planner.priority_for(key, today, frontiers, with_sched, bookable)
+        prows = sig_store.pairs(self.conn)
+        if planner.signal_ready(prow, now, self.s, max(1, len(self._pairs))) and target_row.get("priority") in ("trigger", "sweep"):
+            pr = "sweep"
+        else:
+            pr = planner.priority_for(key, today, frontiers, with_sched, self._fallback_bookable(prows, now))
         streak = 0 if result_diff.changed else target_row["unchanged_streak"] + 1
         interval = planner.interval_for(pr, streak, self.s)
         crawl.record_poll(self.conn, key, now, ok=True, changed=result_diff.changed,

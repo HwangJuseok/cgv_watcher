@@ -163,10 +163,14 @@ def record_metric(conn, now: datetime, key: TargetKey | None, outcome: str, http
     )
 
 
-def request_timestamps_since(conn, since: datetime) -> list[datetime]:
+def request_timestamps_since(conn, since: datetime, endpoint: str | None = None) -> list[datetime]:
     from ..timeutil import from_iso
 
-    return [from_iso(r["ts"]) for r in rows(conn.execute("SELECT ts FROM crawl_metrics WHERE ts > ? ORDER BY ts", (to_iso(since),)))]
+    sql, args = "SELECT ts FROM crawl_metrics WHERE ts > ?", [to_iso(since)]
+    if endpoint:
+        sql += " AND endpoint = ?"
+        args.append(endpoint)
+    return [from_iso(r["ts"]) for r in rows(conn.execute(sql + " ORDER BY ts", args))]
 
 
 def metric_summary(conn, since: datetime, endpoint: str | None = None) -> dict:

@@ -141,6 +141,8 @@ def priority_for(key: tuple[str, str, str], today: date, frontiers: dict[tuple[s
 
 
 def interval_for(priority: str, unchanged_streak: int, settings) -> int:
+    if priority in ("trigger", "sweep"):  # 신호 방식: 고정 점검 간격(변화 없음 배수 없음)
+        return int(settings.sweep_interval_sec)
     base = {
         "hot": settings.interval_hot_sec,
         "warm": settings.interval_warm_sec,
@@ -155,7 +157,7 @@ def interval_for(priority: str, unchanged_streak: int, settings) -> int:
 # 대상마다 가상 종료 시각을 두고, 조회할 때마다 1/가중치만큼 늘린다. 마감이 지난 대상 중 시작 태그
 # max(현재 가상 시각, 그 대상의 종료 시각)가 가장 작은 것을 고른다. 모두 밀려 있으면 각 대상이 가중치
 # 비율만큼 용량을 나눠 받는다(hot 16 : warm 6 : cold 2 : far 1). 수요가 상한 이하면 마감 순서와 같다.
-PRIORITY_WEIGHT = {"hot": 16.0, "warm": 6.0, "cold": 2.0, "far": 1.0}
+PRIORITY_WEIGHT = {"trigger": 32.0, "hot": 16.0, "warm": 6.0, "sweep": 2.0, "cold": 2.0, "far": 1.0}
 
 
 class FairQueue:
@@ -177,3 +179,55 @@ class FairQueue:
         """조회 대상에서 빠진 키 정리."""
         for k in [k for k in self.finish if k not in keep]:
             del self.finish[k]
+
+
+# ── 날짜 목록 신호 방식 ──
+# CGV 특별관 영화 목록(필터 요청)으로 확인할 수 있는 종류. 이 종류만 고른 대상은 영화가 그 목록에 있어야 점검한다.
+LIST_TYPES = frozenset({"IMAX", "SCREENX", "4DX", "DOLBY"})
+
+
+def special_plausible(screen_types: set[str], movie: dict | None) -> bool:
+    """원하는 상영관이 이 영화에 생길 수 있는지. 목록으로 확인 못 하는 종류(TEMPUR 등)가 있으면 항상 가능."""
+    import json
+
+    if any(t not in LIST_TYPES for t in screen_types):
+        return True
+    have = set(json.loads((movie or {}).get("special_types") or "[]"))
+    return bool(have & set(screen_types))
+
+
+def signal_ready(pair_row: dict | None, now, settings, n_pairs: int) -> bool:
+    """이 (영화, 극장)의 날짜 목록 신호를 믿을 수 있는지. 아니면 현행 방식으로 처리."""
+    from datetime import timedelta
+
+    from .timeutil import from_iso
+
+    if not settings.signal_enabled or not pair_row or pair_row["status"] != "ok":
+        return False
+    if pair_row.get("mixed_until") and from_iso(pair_row["mixed_until"]) > now:
+        return False
+    fresh = max(timedelta(minutes=30), 3 * timedelta(minutes=date_check_interval_min(n_pairs, settings)))
+    return now - from_iso(pair_row["synced_at"]) <= fresh
+
+
+def date_check_interval_min(n_pairs: int, settings) -> float:
+    """쌍별 날짜 목록 확인 간격(분): max(최소 간격, 쌍 수 × 60 / 시간당 예산)."""
+    return max(settings.date_signal_min_interval_min, n_pairs * 60.0 / max(1, settings.date_signal_budget_per_hour))
+
+
+def classify_signal(key, target, pair_row, existing_row, with_sched: set, movie: dict | None) -> str | None:
+    """신호 방식 대상의 우선순위. None이면 회차를 조회하지 않는다(날짜 목록이 대신 지켜봄).
+
+    - 일정이 공개되지 않은 날짜 → None
+    - 공개됐지만 원하는 특별관이 이 영화에 생길 수 없음(CGV 특별관 목록에 없음) → None
+    - 공개됐고 아직 한 번도 조회 안 함, 또는 날짜 목록에 새로 나타나 trigger로 표시됨 → trigger(즉시)
+    - 그 외 공개된 날짜 → sweep(전체 점검 간격)
+    """
+    d = key[2]
+    if d not in pair_row["dates"] and key not in with_sched:
+        return None
+    if not special_plausible(target.screen_types, movie):
+        return None
+    if existing_row is None or not existing_row.get("last_ok_at") or existing_row["priority"] == "trigger":
+        return "trigger"
+    return "sweep"
