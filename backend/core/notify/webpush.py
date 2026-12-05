@@ -12,6 +12,9 @@ from .base import DeliveryError, NotifierUnavailable
 from .message import Message
 
 
+OPEN_PATH = "/open"
+
+
 class WebPushNotifier:
     kind = "webpush"
 
@@ -28,7 +31,8 @@ class WebPushNotifier:
         from pywebpush import WebPushException, webpush
 
         sub = json.loads(channel["config"] or "{}")
-        data = json.dumps({"title": message.title, "body": message.short, "url": message.url}, ensure_ascii=False)
+        # 누르면 앱의 '지금 열린 회차' 화면을 연다. CGV 예매는 그 화면의 'CGV에서 예매'로 넘어간다.
+        data = json.dumps({"title": message.title, "body": message.short, "url": OPEN_PATH}, ensure_ascii=False)
 
         def _send():
             webpush(

@@ -14,15 +14,26 @@ self.addEventListener('push', (e) => {
       body: d.body || '',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      data: { url: d.url || '/' },
-      tag: d.url || undefined,
+      data: { url: d.url || '/open' },
     }),
   )
 })
 
-// 알림을 누르면 예매 링크(없으면 앱)를 연다
+// 알림을 누르면 앱의 '지금 열린 회차'(/open)를 연다. 이미 열린 앱 창이 있으면 그 창으로 옮겨 간다.
+// CGV 예매는 그 화면의 'CGV에서 예매'로 넘어간다.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
-  const url = (e.notification.data && e.notification.data.url) || '/'
-  e.waitUntil(self.clients.openWindow(url))
+  const target = new URL((e.notification.data && e.notification.data.url) || '/open', self.location.origin)
+  e.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const same = wins.find((w) => new URL(w.url).origin === target.origin)
+      if (same) {
+        await same.focus()
+        if ('navigate' in same) return same.navigate(target.href)
+        return undefined
+      }
+      return self.clients.openWindow(target.href)
+    })(),
+  )
 })
