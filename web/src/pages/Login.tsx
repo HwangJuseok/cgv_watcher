@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, setToken } from '../api'
 import type { Me } from '../types'
 import { APP_NAME } from '../app-name'
 
 // 코드 로그인: 텔레그램 봇 /link → 6자리 코드(5분, 1회용) → 액세스 토큰. 비밀번호 없음.
+// 원탭 로그인: /link 답장의 링크(/login?code=123456)로 들어오면 주소에서 코드를 바로 지우고 한 번만 교환한다.
 export function Login() {
   const nav = useNavigate()
   const [params] = useSearchParams()
@@ -12,6 +13,18 @@ export function Login() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const linkTried = useRef(false)
+
+  useEffect(() => {
+    const c = (params.get('code') ?? '').replace(/\D/g, '')
+    if (linkTried.current || c.length !== 6) return
+    linkTried.current = true
+    // 주소창·방문 기록에 코드가 남지 않게 먼저 지운다
+    window.history.replaceState(null, '', '/login')
+    setCode(c)
+    void submit(c)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function submit(c = code) {
     if (c.length !== 6 || busy) return

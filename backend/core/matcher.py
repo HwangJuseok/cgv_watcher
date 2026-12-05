@@ -68,6 +68,20 @@ def match_schedule_event(conn, event: dict, rules: list[Rule], movies: dict, set
     return total
 
 
+def queue_test(conn, user_id: int, settings, now: datetime) -> tuple[int, int]:
+    """켜 둔 모든 채널로 테스트 알림을 예약한다(API '테스트 알림'과 봇 /test가 함께 쓴다).
+    실제 발송은 worker의 발송 루프가 한다. (event_id, 예약된 알림 수)를 돌려준다."""
+    import secrets
+
+    from .db import tx
+
+    with tx(conn):
+        eid = ev_store.create_event(conn, kind="test", dedup_key=f"test:{user_id}:{secrets.token_hex(8)}",
+                                    payload={}, now=now, user_id=user_id)
+        n = match_event(conn, ev_store.get_event(conn, eid), [], {}, settings, now)
+    return eid, n
+
+
 def match_event(conn, event: dict, rules: list[Rule], movies: dict, settings, now: datetime) -> int:
     kind = event["kind"]
     if kind in SCHEDULE_KINDS:

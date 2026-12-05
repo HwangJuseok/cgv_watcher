@@ -98,6 +98,8 @@ class Settings:
     api_port: int = 8000
     web_dist_dir: str = str(REPO_ROOT / "web" / "dist")
     link_code_ttl_sec: int = 300
+    # 웹 앱 주소(예: https://이름.tailnet.ts.net). 있으면 봇 /link 답장에 원탭 로그인 링크를 붙인다. 없으면 코드만.
+    web_base_url: str = ""
 
     @property
     def tz(self) -> ZoneInfo:
@@ -184,4 +186,5 @@ def load_settings(env: dict | None = None, *, dotenv: bool = True) -> Settings:
         api_port=_int(env, "API_PORT", 8000),
         web_dist_dir=_env(env, "WEB_DIST_DIR", Settings.web_dist_dir),
         link_code_ttl_sec=_int(env, "LINK_CODE_TTL_SEC", 300),
+        web_base_url=(_env(env, "WEB_BASE_URL", "") or "").rstrip("/"),
     )

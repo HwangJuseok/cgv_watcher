@@ -12,7 +12,7 @@ class Msg:
     def __init__(self, log):
         self.log = log
 
-    async def reply_text(self, text, reply_markup=None):
+    async def reply_text(self, text, reply_markup=None, **kw):
         self.log.append((text, reply_markup))
 
 
@@ -161,3 +161,34 @@ async def test_text_outside_wizard_shows_help(conn, settings):
     ctx, update, log = make(conn, settings)
     await bot.on_text(update(text="안녕"), ctx)
     assert "/new" in log[-1][0]
+
+
+async def test_link_with_web_base_url_adds_one_tap_link(conn, settings):
+    """원탭 로그인 링크: 같은 코드를 담고, 링크든 코드든 한 번 쓰면 둘 다 무효."""
+    from dataclasses import replace
+
+    from backend.core.timeutil import utcnow
+    s = replace(settings, web_base_url="https://watch.example.ts.net")
+    ctx, update, log = make(conn, s)
+    await bot.cmd_link(update(), ctx)
+    text = log[-1][0]
+    code = text.split("로그인 코드: ")[1][:6]
+    assert f"https://watch.example.ts.net/login?code={code}" in text
+    assert user_store.consume_link_code(conn, code, utcnow()) is not None
+    assert user_store.consume_link_code(conn, code, utcnow()) is None  # 재사용 불가
+
+
+async def test_link_without_web_base_url_has_no_link(conn, settings):
+    ctx, update, log = make(conn, settings)
+    await bot.cmd_link(update(), ctx)
+    assert "http" not in log[-1][0]
+
+
+async def test_test_command_queues_to_enabled_channels(conn, settings):
+    from backend.core.db import rows
+    ctx, update, log = make(conn, settings)
+    await bot.cmd_start(update(), ctx)  # 텔레그램 채널 등록
+    await bot.cmd_test(update(), ctx)
+    assert "1곳" in log[-1][0]
+    n = rows(conn.execute("SELECT n.status, c.kind FROM notifications n JOIN channels c ON c.id = n.channel_id"))
+    assert n == [{"status": "pending", "kind": "telegram"}]

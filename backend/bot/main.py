@@ -8,7 +8,8 @@
   /new     감시 규칙 만들기 (영화 → 극장 → 상영관 → 날짜 → 시간대 → 알림 방식)
   /list    내 규칙과 상태
   /delete  규칙 삭제
-  /link    앱·웹 로그인용 6자리 코드 (5분)
+  /link    앱·웹 로그인용 6자리 코드 (5분, 1회용). WEB_BASE_URL이 있으면 원탭 로그인 링크도 함께
+  /test    켜 둔 모든 채널로 테스트 알림 (실제 발송은 worker)
 """
 from __future__ import annotations
 
@@ -16,9 +17,12 @@ import json
 import logging
 from datetime import timedelta
 
-from telegram import BotCommand, InlineKeyboardButton as B, InlineKeyboardMarkup, ReplyKeyboardRemove, Update
+from urllib.parse import quote
+
+from telegram import BotCommand, InlineKeyboardButton as B, InlineKeyboardMarkup, LinkPreviewOptions, ReplyKeyboardRemove, Update
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
+from ..core import matcher
 from ..core.config import load_settings
 from ..core.db import open_db, tx
 from ..core.logsetup import setup_logging
@@ -69,7 +73,7 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u = ensure_user(update, ctx)
     await update.effective_message.reply_text(
         "CGV 특별관 예매 오픈 알림 봇입니다.\n\n"
-        "/new  감시 규칙 만들기\n/list  내 규칙과 상태\n/delete  규칙 삭제\n/link  앱·웹 로그인 코드 받기\n\n"
+        "/new  감시 규칙 만들기\n/list  내 규칙과 상태\n/delete  규칙 삭제\n/link  앱·웹 로그인 코드 받기\n/test  테스트 알림 보내기\n\n"
         f"텔레그램 ID: {update.effective_user.id}" + (" (관리자)" if u["is_admin"] else ""),
         reply_markup=ReplyKeyboardRemove(),
     )
@@ -79,9 +83,25 @@ async def cmd_link(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u = ensure_user(update, ctx)
     s = _settings(ctx)
     code = user_store.create_link_code(_conn(ctx), u["id"], utcnow(), s.link_code_ttl_sec)
+    text = (f"로그인 코드: {code}\n{s.link_code_ttl_sec // 60}분 안에 앱·웹의 로그인 화면에 입력하세요. 한 번만 쓸 수 있습니다.\n"
+            "이 코드를 다른 사람에게 보여주지 마세요.")
+    if s.web_base_url:
+        # 원탭 로그인: 같은 코드를 담은 링크. 코드와 링크 중 하나를 쓰면 둘 다 무효가 된다(5분 만료, 1회용).
+        # 링크 미리보기는 끈다(미리보기 서버가 주소를 열어도 교환은 화면의 스크립트가 하므로 코드가 쓰이진 않지만, 노출을 줄이려고).
+        text += f"\n\n원탭 로그인(이 기기 브라우저로 열기):\n{s.web_base_url}/login?code={quote(code)}"
+    await update.effective_message.reply_text(text, link_preview_options=LinkPreviewOptions(is_disabled=True))
+
+
+async def cmd_test(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """켜 둔 모든 채널로 테스트 알림을 예약한다. API의 테스트 알림과 같은 경로(worker 발송 루프)로 나간다."""
+    u = ensure_user(update, ctx)
+    conn = _conn(ctx)
+    if not user_store.list_channels(conn, u["id"], enabled_only=True):
+        await update.effective_message.reply_text("켜져 있는 알림 채널이 없습니다. 웹 설정에서 채널을 켜 주세요.")
+        return
+    _, n = matcher.queue_test(conn, u["id"], _settings(ctx), utcnow())
     await update.effective_message.reply_text(
-        f"로그인 코드: {code}\n{s.link_code_ttl_sec // 60}분 안에 앱·웹의 로그인 화면에 입력하세요. 한 번만 쓸 수 있습니다.\n"
-        "이 코드를 다른 사람에게 보여주지 마세요."
+        f"테스트 알림을 채널 {n}곳으로 보냈습니다. 몇 초 안에 도착하지 않으면 /list 또는 웹 알림 내역에서 상태를 확인하세요."
     )
 
 
@@ -471,6 +491,7 @@ def build_app(settings) -> Application:
     app.add_handler(CommandHandler("list", cmd_list))
     app.add_handler(CommandHandler("delete", cmd_delete))
     app.add_handler(CommandHandler("link", cmd_link))
+    app.add_handler(CommandHandler("test", cmd_test))
     app.add_handler(CallbackQueryHandler(on_wizard_cb, pattern=r"^w\|"))
     app.add_handler(CallbackQueryHandler(on_delete_cb, pattern=r"^del(ok|no)?\|"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
@@ -482,6 +503,7 @@ def build_app(settings) -> Application:
             BotCommand("list", "내 규칙과 상태"),
             BotCommand("delete", "규칙 삭제"),
             BotCommand("link", "앱·웹 로그인 코드"),
+            BotCommand("test", "테스트 알림 보내기"),
             BotCommand("help", "도움말"),
         ])
 
