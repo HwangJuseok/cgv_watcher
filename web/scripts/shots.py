@@ -133,6 +133,9 @@ def main():
             ("history-dark", token, "/history", M, True, {}),
             ("settings-light", token, "/settings", M, False, {}),
             ("settings-dark", token, "/settings", M, True, {}),
+            # 관리자 운영 지표(토큰 주인이 관리자일 때만 보임)
+            ("admin-light", token, "/admin", M, False, {"full": True}),
+            ("admin-dark", token, "/admin", M, True, {}),
             ("rules-desktop-light", token, "/", D, False, {}),
             ("open-desktop-dark", token, "/open", D, True, {}),
         ]

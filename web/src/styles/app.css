@@ -1180,3 +1180,34 @@ button.day:hover .day__cell {
 .login__code::placeholder {
   color: var(--ink-2);
 }
+
+/* ── 운영 지표(관리자) ── */
+.group__list > li + li > .group__row,
+.group__list > li + li.group__row {
+  border-top: 1px solid var(--hairline);
+}
+.group__row--link {
+  color: var(--ink);
+  text-decoration: none;
+}
+.admin__loading {
+  padding: 0 var(--space-5);
+}
+.admin__row {
+  align-items: flex-start;
+}
+.admin__value {
+  flex: none;
+  max-width: 55%;
+  text-align: right;
+  font-weight: 650;
+}
+.admin__value--bad,
+.admin__judge--bad {
+  color: var(--danger);
+}
+.admin__judge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

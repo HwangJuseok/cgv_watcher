@@ -209,6 +209,8 @@ async def run_special(engine) -> dict:
                 items[it.movie_no] = it
     except (SyncAborted, ParseError) as e:
         log.warning("특별관 목록 갱신 실패: %s — 이전 목록을 계속 씁니다", e)
+        with tx(conn):  # 관리자 화면에서 마지막 결과를 보이게
+            kv.put(conn, "special_last_result", {"at": to_iso(engine.clock()), "ok": False, "error": str(e)}, engine.clock())
         return {"ok": False, "error": str(e), **detail}
 
     finished = engine.clock()
@@ -250,6 +252,8 @@ async def run_special(engine) -> dict:
                         new_events.append(eid)
         if changes:
             kv.put(conn, "catalog_version", int(kv.get(conn, "catalog_version", 0)) + 1, finished)
+        kv.put(conn, "special_last_result",
+               {"at": to_iso(finished), "ok": True, "changed": len(changes), "new_special": len(new_events)}, finished)
         if new_events:
             rules = rule_store.list_active(conn)
             movies_map = catalog.movies_by_no(conn)

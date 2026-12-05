@@ -212,6 +212,9 @@ async def test_special_lists_refreshed_three_extra_times_a_day(conn, settings, c
             runs.append(("special", f"{clock().astimezone(settings.tz):%H:%M}"))
     assert runs == [("full", "06:10"), ("special", "11:10"), ("special", "15:10"), ("special", "19:10")]
     assert "IMAX" in catalog.get_movie(conn, "30001943")["special_types"]
+    from backend.core.store import kv
+    last = kv.get(conn, "special_last_result")  # 관리자 화면용 마지막 결과
+    assert last["ok"] is True and last["at"].startswith(f"{clock():%Y-%m-%d}")
     # 이 가짜 세계에서는 4DX·SCREENX 목록이 비어 있어 둠스데이는 기준선 때 특별관 영화가 아니었다
     # → 낮에 IMAX 목록에 오른 순간 '새 특별관 영화'. 카탈로그에 없던 영화(30008888)도 마찬가지
     p = copy.deepcopy(load_fixture(MOVIES_IMAX))

@@ -75,6 +75,8 @@ def test_admin_only(client, conn):
     assert r.status_code == 200 and "last_1h" in r.json()["requests"]
     st = r.json()
     assert {"by_endpoint_24h", "last_1h"} <= set(st["requests"]) and "recent_syncs" in st["catalog"]
+    ov = st["overview"]  # 매일 확인용 요약
+    assert ov["users"] == 2 and "worker_heartbeat" in ov and isinstance(ov["channels"], dict) and "last_request_at" in ov
     assert client.get("/api/v1/admin/screen-grades", headers=h).status_code == 403
     assert client.get("/api/v1/admin/screen-grades", headers=ha).status_code == 200
 

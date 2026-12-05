@@ -132,3 +132,65 @@ export interface HistoryItem {
   booking_url: string | null
   deliveries: Delivery[]
 }
+
+// ── 관리자 운영 지표 (/admin/stats) ──
+export interface MetricSummary {
+  requests: number
+  ok: number
+  errors: number
+  blocked: number
+  changed: number
+  error_rate: number
+  avg_latency_ms: number | null
+  max_latency_ms: number | null
+}
+
+export interface LatencySummary {
+  count: number
+  avg_sec: number | null
+  p95_sec: number | null
+  max_sec: number | null
+}
+
+export interface AdminStats {
+  now: string
+  overview: {
+    users: number
+    rules: Record<string, number>
+    channels: Record<string, { enabled: number; disabled: number; with_error: number; last_success_at: string | null }>
+    last_request_at: string | null
+    worker_heartbeat: string | null
+  }
+  limits: { request_min_interval_sec: number; max_requests_per_hour: number }
+  requests: {
+    last_1h: MetricSummary
+    last_24h: MetricSummary
+    last_7d: MetricSummary
+    by_endpoint_24h: Record<string, MetricSummary>
+  }
+  catalog: {
+    sync_times: string[]
+    special_sync_times: string[]
+    special_last_result: { at: string; ok: boolean; changed?: number; new_special?: number; error?: string } | null
+    baseline_at: string | null
+    fail_streak: number
+    recent_syncs: { id: number; started_at: string; finished_at: string | null; ok: number; detail: { kind?: string } & Record<string, unknown> }[]
+  }
+  signal: {
+    enabled: boolean
+    schedule_max_per_hour: number
+    pairs: number
+    pair_states: Record<string, number>
+    date_check_interval_min: number
+    sweep_interval_min: number
+    mixed: { movie_no: string; theater_code: string; reason: string | null; until: string | null }[]
+    observations_24h: Record<string, number>
+  }
+  other_site_only_targets: unknown[]
+  block: { active: { until: string; reason?: string } | null; state: unknown }
+  targets: { total: number; by_priority: Record<string, number> }
+  events_24h: Record<string, number>
+  notifications_24h: { pending: number; sent: number; failed: number; skipped: number }
+  latency_7d: { detection: LatencySummary; delivery: LatencySummary }
+  recent_errors: { ts: string; endpoint: string; movie_no: string | null; theater_code: string | null; scn_date: string | null; outcome: string; http_status: number | null; error: string | null }[]
+}

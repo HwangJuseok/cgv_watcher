@@ -19,7 +19,8 @@ from ..core.notify.apns import ApnsNotifier
 from ..core.notify.dispatcher import dispatch_once
 from ..core.notify.telegram import TelegramNotifier
 from ..core.notify.webpush import WebPushNotifier
-from ..core.timeutil import utcnow
+from ..core.store import kv
+from ..core.timeutil import to_iso, utcnow
 from .engine import Engine, wall_sleep_seconds
 
 log = logging.getLogger("cgv.worker")
@@ -104,6 +105,7 @@ async def main():
         last_prune = None
         while not stop.is_set():
             now = utcnow()
+            kv.put(conn, "worker_heartbeat", to_iso(now), now)  # 관리자 화면의 'worker 살아 있음' 표시용
             out = await engine.maintenance(now)
             if any(out.values()):
                 log.info("유지보수: %s", out)

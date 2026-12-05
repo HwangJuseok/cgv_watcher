@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, setToken } from '../api'
 import { useApi } from '../hooks'
 import type { Channel, Me } from '../types'
@@ -150,6 +150,25 @@ export function Settings() {
           </li>
         </ul>
       </section>
+
+      {me.data?.is_admin && (
+        <section className="group" aria-labelledby="g-admin">
+          <h2 className="group__title" id="g-admin">
+            관리자
+          </h2>
+          <ul className="group__list">
+            <li>
+              <Link className="group__row group__row--link" to="/admin">
+                <span className="group__text">
+                  <span className="group__label">운영 지표</span>
+                  <span className="group__sub">검증 기간에 매일 볼 요청·차단·카탈로그·알림 상태</span>
+                </span>
+                <Icon name="chevronRight" size={20} className="group__icon" />
+              </Link>
+            </li>
+          </ul>
+        </section>
+      )}
 
       <section className="group" aria-labelledby="g-account">
         <h2 className="group__title" id="g-account">

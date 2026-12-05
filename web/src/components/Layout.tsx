@@ -7,6 +7,7 @@ import { Icon } from './Icon'
 export function Layout() {
   const { pathname } = useLocation()
   const inRules = pathname === '/' || pathname.startsWith('/open') || pathname.startsWith('/rules')
+  const inSettings = pathname.startsWith('/settings') || pathname.startsWith('/admin')
   return (
     <div className="app">
       <a className="skip" href="#main">
@@ -24,7 +25,7 @@ export function Layout() {
           <Icon name="bell" size={26} />
           알림 내역
         </NavLink>
-        <NavLink to="/settings" className="tabs__item">
+        <NavLink to="/settings" className={`tabs__item${inSettings ? ' active' : ''}`}>
           <Icon name="gear" size={26} />
           설정
         </NavLink>

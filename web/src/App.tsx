@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { getToken, setUnauthorizedHandler } from './api'
+import { Admin } from './pages/Admin'
 import { Layout } from './components/Layout'
 import { History } from './pages/History'
 import { Login } from './pages/Login'
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="rules/:id" element={<RuleEditor />} />
           <Route path="history" element={<History />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
