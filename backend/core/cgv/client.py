@@ -1,0 +1,114 @@
+"""CGV 요청 클라이언트.
+
+CGV 접근 원칙:
+- 기존 크롤러가 이미 쓰던 요청(searchSchByMov) 한 종류만, 같은 파라미터·헤더로 보낸다.
+- Turnstile 풀이, IP 교체, 헤드리스 브라우저 같은 우회는 하지 않는다.
+- 403/429/503, Cloudflare 챌린지 응답은 BLOCKED로 분류한다. 호출 측(worker)이 길게 백오프하고 관리자에게 알린다.
+"""
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass
+from enum import Enum
+
+SEARCH_SCH_BY_MOV_URL = "https://cgv.co.kr/api/v1/booking/searchSchByMov"
+# 기존 crawler.py와 동일한 고정 파라미터
+FIXED_PARAMS = {"coCd": "A420", "rtctlScopCd": "08"}
+HEADERS = {"Accept": "application/json", "Referer": "https://m.cgv.co.kr/"}
+
+BLOCK_STATUS = {403, 429, 503}
+# 본문이 HTML일 때 Cloudflare 챌린지/차단 페이지로 판단하는 표식
+_CHALLENGE_MARKERS = (
+    "cf-chl",
+    "challenge-platform",
+    "cf-turnstile",
+    "just a moment",
+    "attention required",
+    "cf-error-details",
+)
+
+
+class Outcome(str, Enum):
+    OK = "ok"
+    BLOCKED = "blocked"
+    ERROR = "error"
+
+
+@dataclass
+class FetchResult:
+    outcome: Outcome
+    http_status: int | None
+    payload: dict | None
+    latency_ms: int
+    error: str | None = None
+
+
+def classify_response(status: int, headers: dict, text: str) -> tuple[Outcome, dict | None, str | None]:
+    """HTTP 응답을 (결과, JSON, 오류 설명)으로 분류한다. 네트워크와 분리된 순수 함수(테스트 대상)."""
+    lower_headers = {k.lower(): str(v) for k, v in (headers or {}).items()}
+    if lower_headers.get("cf-mitigated", "").lower() == "challenge":
+        return Outcome.BLOCKED, None, f"Cloudflare 챌린지 (HTTP {status}, cf-mitigated)"
+    if status in BLOCK_STATUS:
+        return Outcome.BLOCKED, None, f"HTTP {status}"
+
+    body = text or ""
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        head = body[:4000].lower()
+        if any(m in head for m in _CHALLENGE_MARKERS):
+            return Outcome.BLOCKED, None, f"Cloudflare 챌린지 페이지 (HTTP {status})"
+        return Outcome.ERROR, None, f"JSON 아님 (HTTP {status}, {len(body)}바이트)"
+
+    if status != 200:
+        return Outcome.ERROR, payload if isinstance(payload, dict) else None, f"HTTP {status}"
+    if not isinstance(payload, dict):
+        return Outcome.ERROR, None, "JSON 최상위가 객체가 아님"
+    if payload.get("statusCode") != 0:
+        return Outcome.ERROR, payload, f"statusCode={payload.get('statusCode')} {payload.get('statusMessage')!r}"
+    return Outcome.OK, payload, None
+
+
+def build_url(movie_no: str, site_no: str, scn_date: str) -> str:
+    """기존 crawler.py와 쿼리 순서까지 같은 URL을 만든다."""
+    for v in (movie_no, site_no, scn_date):
+        if not v.isalnum():
+            raise ValueError(f"허용되지 않는 코드 값: {v!r}")
+    return (
+        f"{SEARCH_SCH_BY_MOV_URL}?coCd={FIXED_PARAMS['coCd']}&siteNo={site_no}"
+        f"&scnYmd={scn_date}&movNo={movie_no}&rtctlScopCd={FIXED_PARAMS['rtctlScopCd']}"
+    )
+
+
+class CgvClient:
+    """curl_cffi 세션 하나를 재사용한다. 요청 간격 제어는 호출 측 RateLimiter 책임."""
+
+    def __init__(self, impersonate: str = "chrome110", timeout: float = 10.0):
+        self._impersonate = impersonate
+        self._timeout = timeout
+        self._session = None
+
+    async def _get_session(self):
+        if self._session is None:
+            from curl_cffi.requests import AsyncSession
+
+            self._session = AsyncSession(impersonate=self._impersonate)
+        return self._session
+
+    async def close(self) -> None:
+        if self._session is not None:
+            await self._session.close()
+            self._session = None
+
+    async def search_sch_by_mov(self, movie_no: str, site_no: str, scn_date: str) -> FetchResult:
+        url = build_url(movie_no, site_no, scn_date)
+        t0 = time.monotonic()
+        try:
+            session = await self._get_session()
+            resp = await session.get(url, headers=HEADERS, timeout=self._timeout)
+        except Exception as e:  # 네트워크 오류, 타임아웃
+            return FetchResult(Outcome.ERROR, None, None, int((time.monotonic() - t0) * 1000), f"{type(e).__name__}: {e}")
+        latency = int((time.monotonic() - t0) * 1000)
+        outcome, payload, err = classify_response(resp.status_code, dict(resp.headers), resp.text)
+        return FetchResult(outcome, resp.status_code, payload, latency, err)
