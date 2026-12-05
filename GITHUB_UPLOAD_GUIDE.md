@@ -109,7 +109,7 @@ git filter-repo --path config.py --invert-paths
 
 ```bash
 cat > /tmp/replacements.txt << 'EOF'
-8809083346:AAHuuw11BUjbEkI7dnF8yVkSe2RPy7fOC3A==>***TELEGRAM_TOKEN_REMOVED***
+<유출된_토큰_전체_문자열>==>***TELEGRAM_TOKEN_REMOVED***
 EOF
 
 git filter-repo --replace-text /tmp/replacements.txt
@@ -143,7 +143,7 @@ git push
 
 ### 9) GitHub 저장소에서 최종 확인
 
-- GitHub 저장소 페이지에서 코드 검색(`/`)으로 `AAHuuw11` 같은 토큰 일부 문자열을 검색해 **결과가 없는지** 확인합니다.
+- GitHub 저장소 페이지에서 코드 검색(`/`)으로 폐기한 토큰의 앞부분 문자열을 검색해 **결과가 없는지** 확인합니다.
 - 저장소가 **Public**이라면 Settings → Code security and analysis에서 **Push protection / Secret scanning**을 활성화해 두면, 앞으로 실수로라도 비슷한 시크릿을 커밋했을 때 GitHub가 push 자체를 막아줍니다.
 - 저장소 Settings → General → Danger Zone에서 필요하다면 **Private으로 전환**하는 것도 고려하세요.
 

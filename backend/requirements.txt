@@ -1,0 +1,14 @@
+# 런타임 의존성 (api / worker / bot 공통). Python 3.12 기준.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+python-dotenv>=1.0
+curl_cffi>=0.7
+python-telegram-bot>=21.0
+httpx[http2]>=0.27
+PyJWT>=2.8
+pywebpush>=2.0
+# 최신 cryptography는 Intel 맥(x86_64)용 바이너리 휠이 없어 소스 빌드(Rust)가 필요하다.
+# 휠이 있는 48.x로 고정한다. 리눅스/ARM 배포 환경에서는 풀어도 된다.
+cryptography==48.0.1
+tzdata

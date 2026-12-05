@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T00:00:00+09:00",
+  "title": "Design System: 주간 예보 띠",
+  "source": "design/DESIGN.md (출시본 기준). 토큰 원본은 design/tokens.json.",
+  "extensions": {
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "회녹 바탕", "canonical": "#EEF1EC", "dark": "#111715" },
+      "surface": { "role": "neutral", "displayName": "옅은 면", "canonical": "#F8FAF7", "dark": "#18201D" },
+      "ink": { "role": "neutral", "displayName": "먹 녹색", "canonical": "#18211E", "dark": "#E7EEEA" },
+      "ink-2": { "role": "neutral", "displayName": "회녹 보조 글자", "canonical": "#4E5D57", "dark": "#9DB0A8" },
+      "hairline": { "role": "neutral", "displayName": "구분선", "canonical": "#D5DDD8", "dark": "#26312D" },
+      "shell": { "role": "secondary", "displayName": "짙은 청록 머리 띠", "canonical": "#2D5B53", "dark": "#1B3A35", "tonalRamp": ["#0F221F", "#17332E", "#20443E", "#2D5B53", "#4A7A71", "#76A096", "#A9C7BF", "#DCEAE6"] },
+      "shell-ink": { "role": "neutral", "displayName": "머리 띠 글자", "canonical": "#F3F6F2", "dark": "#E7EEEA" },
+      "select": { "role": "secondary", "displayName": "내 조건 청록", "canonical": "#2D5B53", "dark": "#7FC2B3" },
+      "on-select": { "role": "neutral", "displayName": "청록 위 글자", "canonical": "#FFFFFF", "dark": "#0E1F1B" },
+      "open": { "role": "primary", "displayName": "열림 주황", "canonical": "#B65008", "dark": "#FF9F43", "tonalRamp": ["#3A1702", "#5E2604", "#853506", "#B65008", "#E0711F", "#FF9F43", "#FFC48C", "#FFE8D2"] },
+      "on-open": { "role": "neutral", "displayName": "주황 위 글자", "canonical": "#FFFFFF", "dark": "#1A1206" },
+      "open-text": { "role": "primary", "displayName": "바탕 위 열림 글자", "canonical": "#A8480A", "dark": "#FFB067" },
+      "listed": { "role": "neutral", "displayName": "아직 빗금", "canonical": "#6F857C", "dark": "#6A837B" },
+      "wait": { "role": "neutral", "displayName": "대기 테두리", "canonical": "#7D8E87", "dark": "#6B7F78" },
+      "danger": { "role": "tertiary", "displayName": "차단·오류 빨강", "canonical": "#B3261E", "dark": "#F2948C" }
+    },
+    "typographyMeta": {
+      "title": { "displayName": "화면 제목", "purpose": "머리 띠·하위 화면 제목. 머리 띠에서는 52px 상한." },
+      "time-lg": { "displayName": "열림 띠 대표 시각", "purpose": "지금 열린 회차·알림 내역 띠의 가장 이른 회차. 화면에서 가장 큰 글자." },
+      "time": { "displayName": "묶음 첫 회차", "purpose": "규칙 목록에서 묶음의 첫 회차만." },
+      "time-rest": { "displayName": "나머지 회차", "purpose": "같은 묶음의 두 번째 이후 회차." },
+      "heading": { "displayName": "규칙 제목", "purpose": "영화명." },
+      "body": { "displayName": "본문", "purpose": "기본 글자. body 전체에 tabular-nums, word-break: keep-all." },
+      "sub": { "displayName": "보조", "purpose": "극장·조건, 심야 날짜 '17일 새벽'(650)." },
+      "cell": { "displayName": "칸 안 글자", "purpose": "날짜 칸의 '열림'/'아직'." },
+      "min": { "displayName": "최소", "purpose": "탭 글자(14px 상한)." }
+    },
+    "shadows": [
+      { "name": "ring-today", "value": "0 0 0 2px var(--select)", "purpose": "오늘 날짜 숫자 고리. 장식 그림자가 아니라 고리 표시." },
+      { "name": "ring-selected-day", "value": "0 0 0 2px var(--ground), 0 0 0 4px var(--ink)", "purpose": "고른 날 칸의 이중 고리." },
+      { "name": "ring-input-focus", "value": "0 0 0 1px var(--select)", "purpose": "입력칸·고른 주 버튼의 테두리를 2px처럼 두껍게." }
+    ],
+    "motion": [
+      { "name": "fast", "value": "150ms ease-out", "purpose": "버튼 바탕·스위치 색 전환." },
+      { "name": "base", "value": "200ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "열린 날 칸 차오름(SIGNATURE, 정지 캡처만 있음), 스위치 손잡이 이동." },
+      { "name": "skeleton-pulse", "value": "1.4s ease-in-out infinite", "purpose": "불러오는 중 자리 표시." }
+    ],
+    "breakpoints": [
+      { "name": "checklist-2col", "value": "560px" },
+      { "name": "max-column", "value": "680px" },
+      { "name": "strip-fold (container)", "value": "16em" }
+    ],
+    "layout": { "tabsHeight": "57px", "gutter": "20px" }
+  },
+  "components": [
+    {
+      "name": "주요 버튼",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "다음·저장·규칙 만들기. 청록 채움, 주황은 쓰지 않는다.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">다음 · 상영관</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 20px; border-radius:12px; border:1px solid var(--hairline, #D5DDD8); background:var(--surface, #F8FAF7); color:var(--ink, #18211E); font-weight:650; font-size:17px; cursor:pointer; transition:background 150ms ease-out; } .ds-btn-primary { background:var(--select, #2D5B53); border-color:var(--select, #2D5B53); color:var(--on-select, #fff); } .ds-btn-primary:hover { background:color-mix(in srgb, var(--select, #2D5B53) 88%, var(--ink, #18211E)); } .ds-btn:focus-visible { outline:2px solid var(--select, #2D5B53); outline-offset:2px; } .ds-btn:disabled { opacity:.45; cursor:not-allowed; }"
+    },
+    {
+      "name": "보조 버튼",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "이전·보내기·n줄 더 보기.",
+      "html": "<button class=\"ds-btn2\">이전</button>",
+      "css": ".ds-btn2 { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 20px; border-radius:12px; border:1px solid var(--hairline, #D5DDD8); background:var(--surface, #F8FAF7); color:var(--ink, #18211E); font-weight:650; font-size:17px; cursor:pointer; transition:background 150ms ease-out; } .ds-btn2:hover { background:color-mix(in srgb, var(--surface, #F8FAF7) 80%, var(--hairline, #D5DDD8)); } .ds-btn2:focus-visible { outline:2px solid var(--select, #2D5B53); outline-offset:2px; }"
+    },
+    {
+      "name": "검색칸",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "영화·극장 검색.",
+      "html": "<label class=\"ds-search\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8\"/></svg><input placeholder=\"극장 이름 검색\"></label>",
+      "css": ".ds-search { display:flex; align-items:center; gap:8px; min-height:48px; padding:0 12px; border:1px solid var(--hairline, #D5DDD8); border-radius:12px; background:var(--surface, #F8FAF7); color:var(--ink-2, #4E5D57); } .ds-search:focus-within { border-color:var(--select, #2D5B53); box-shadow:0 0 0 1px var(--select, #2D5B53); } .ds-search input { flex:1; min-width:0; border:0; background:transparent; color:var(--ink, #18211E); font-size:17px; outline:none; }"
+    },
+    {
+      "name": "하단 탭",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "규칙·알림 내역·설정. 데스크톱도 아래 그대로, 높이 57 고정, 글자 14px 상한.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab is-active\" href=\"#\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M4 6h16M4 12h16M4 18h10\"/></svg>규칙</a><a class=\"ds-tab\" href=\"#\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4\"/></svg>알림 내역</a></nav>",
+      "css": ".ds-tabs { display:flex; justify-content:space-around; background:var(--surface, #F8FAF7); border-top:1px solid var(--hairline, #D5DDD8); padding-top:6px; } .ds-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:88px; height:50px; font-size:min(11px, 14px); color:var(--ink-2, #4E5D57); text-decoration:none; } .ds-tab.is-active { color:var(--select, #2D5B53); font-weight:650; } .ds-tab:focus-visible { outline:2px solid var(--select, #2D5B53); outline-offset:2px; border-radius:4px; }"
+    },
+    {
+      "name": "주 선택 버튼",
+      "kind": "chip",
+      "refersTo": "week-button",
+      "description": "aria-pressed 버튼 묶음, 넘치면 줄바꿈. 열린 날 수는 open-text 숫자.",
+      "html": "<div class=\"ds-weeks\"><button class=\"ds-week\" aria-pressed=\"false\">이번 주</button><button class=\"ds-week\" aria-pressed=\"true\">2주 뒤 <b>5</b></button></div>",
+      "css": ".ds-weeks { display:flex; flex-wrap:wrap; gap:6px; } .ds-week { min-height:44px; padding:0 12px; border-radius:999px; border:1px solid var(--hairline, #D5DDD8); background:none; color:var(--ink-2, #4E5D57); font-size:14px; cursor:pointer; } .ds-week b { color:var(--open-text, #A8480A); font-weight:700; } .ds-week[aria-pressed='true'] { border-color:var(--select, #2D5B53); color:var(--ink, #18211E); font-weight:650; box-shadow:inset 0 0 0 1px var(--select, #2D5B53); } .ds-week:focus-visible { outline:2px solid var(--select, #2D5B53); outline-offset:2px; }"
+    },
+    {
+      "name": "주간 예보 띠 날짜 칸",
+      "kind": "custom",
+      "refersTo": "day-cell-open",
+      "description": "열림(주황 채움+'열림'), 아직(빗금+'아직', 캡처 미확인), 대기(테두리만).",
+      "html": "<ol class=\"ds-strip\"><li class=\"ds-day ds-day--wait\"><span class=\"ds-wd\">월</span><span class=\"ds-num\">14</span><span class=\"ds-cell\"></span></li><li class=\"ds-day ds-day--open\"><span class=\"ds-wd\">수</span><span class=\"ds-num\">16</span><span class=\"ds-cell\">열림</span></li><li class=\"ds-day ds-day--listed\"><span class=\"ds-wd\">목</span><span class=\"ds-num\">17</span><span class=\"ds-cell\"><i>아직</i></span></li></ol>",
+      "css": ".ds-strip { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; list-style:none; padding:0; margin:0; } .ds-day { display:flex; flex-direction:column; align-items:stretch; gap:6px; text-align:center; } .ds-wd { font-size:12px; color:var(--ink-2, #4E5D57); } .ds-num { font-size:15px; font-weight:600; } .ds-cell { display:grid; place-items:center; min-height:44px; border-radius:8px; border:1.5px solid var(--wait, #7D8E87); font-size:13px; font-weight:700; } .ds-day--open .ds-cell { background:var(--open, #B65008); border:2.5px solid var(--open, #B65008); color:var(--on-open, #fff); } .ds-day--listed .ds-cell { border-color:var(--listed, #6F857C); background:repeating-linear-gradient(135deg, var(--listed, #6F857C) 0 2px, transparent 2px 7px); } .ds-day--listed i { font-style:normal; background:var(--ground, #EEF1EC); padding:1px 4px; border-radius:4px; }"
+    },
+    {
+      "name": "열림 띠",
+      "kind": "custom",
+      "refersTo": "open-band",
+      "description": "지금 열린 회차. 주황 채움, 대표 시각 40px, 띠 전체가 CGV 링크.",
+      "html": "<a class=\"ds-band\" href=\"#\"><span class=\"ds-band-time\">00:05<small>17일 새벽</small></span><span class=\"ds-band-what\"><b>4DX · 12/16 수</b><span>어벤져스-둠스데이 · 용산아이파크몰</span></span><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a>",
+      "css": ".ds-band { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:16px; align-items:center; min-height:76px; padding:12px 20px; background:var(--open, #B65008); color:var(--on-open, #fff); text-decoration:none; } .ds-band-time { font-size:40px; font-weight:700; letter-spacing:-0.02em; line-height:1; font-variant-numeric:tabular-nums; } .ds-band-time small { display:block; margin-top:4px; font-size:14px; font-weight:650; letter-spacing:0; } .ds-band-what { display:grid; line-height:1.3; } .ds-band-what b { font-weight:650; } .ds-band-what span { font-size:14px; } .ds-band:focus-visible { outline:3px solid var(--on-open, #fff); outline-offset:-6px; }"
+    },
+    {
+      "name": "지난 띠",
+      "kind": "custom",
+      "refersTo": "open-band-past",
+      "description": "알림 내역(tone=past). 주황 바탕 없이 시각만 open-text.",
+      "html": "<a class=\"ds-past\" href=\"#\"><span class=\"ds-past-time\">13:10</span><span class=\"ds-past-what\"><b>예매 오픈 · IMAX · 12/16 수</b><span>듄-파트 3 · 용산아이파크몰</span></span></a>",
+      "css": ".ds-past { display:grid; grid-template-columns:auto minmax(0,1fr); gap:16px; align-items:center; min-height:76px; padding:12px 20px; background:var(--surface, #F8FAF7); color:var(--ink, #18211E); border-block:1px solid var(--hairline, #D5DDD8); text-decoration:none; } .ds-past-time { font-size:40px; font-weight:700; letter-spacing:-0.02em; line-height:1; color:var(--open-text, #A8480A); font-variant-numeric:tabular-nums; } .ds-past-what { display:grid; line-height:1.3; } .ds-past-what b { font-weight:650; } .ds-past-what span { font-size:14px; } .ds-past:focus-visible { outline:3px solid var(--select, #2D5B53); outline-offset:-6px; }"
+    },
+    {
+      "name": "스위치",
+      "kind": "input",
+      "description": "설정 채널 on/off. 손잡이는 그림자 대신 얇은 테두리.",
+      "html": "<label class=\"ds-switch\"><input type=\"checkbox\" role=\"switch\" checked><span class=\"ds-track\"><span class=\"ds-thumb\"></span></span></label>",
+      "css": ".ds-switch { display:inline-flex; align-items:center; min-height:44px; cursor:pointer; } .ds-switch input { position:absolute; opacity:0; } .ds-track { position:relative; width:51px; height:31px; border-radius:999px; background:var(--wait, #7D8E87); transition:background 150ms ease-out; } .ds-thumb { position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; border:1px solid color-mix(in srgb, var(--ink, #18211E) 18%, transparent); transition:transform 200ms cubic-bezier(0.16,1,0.3,1); } .ds-switch input:checked + .ds-track { background:var(--select, #2D5B53); } .ds-switch input:checked + .ds-track .ds-thumb { transform:translateX(20px); } .ds-switch input:focus-visible + .ds-track { outline:2px solid var(--select, #2D5B53); outline-offset:2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "주간 예보 띠",
+    "overview": "규칙마다 날씨 주간 예보처럼 날짜 띠를 깔고, 예매가 열린 날만 주황으로 칠한 뒤 열린 회차 시각을 기온처럼 크게 보여 준다. \"지금 무엇이 열렸는지\"는 띠의 주황 칸과 큰 시각 숫자로, \"아직 기다리는 중\"은 비어 있는 칸으로 한눈에 읽힌다.",
+    "keyCharacteristics": [
+      "7일 단위 주, 모든 규칙 띠가 같은 주·같은 열로 열린다",
+      "주황은 열림 전용, 주황 바탕은 지금 열린 회차에만",
+      "상태는 색 + 모양 + 글자",
+      "위계는 숫자 크기 대비로만: 열림 띠 40, 묶음 첫 회차 28, 나머지 20",
+      "카드·둥근 상자 없이 화면 폭 행과 구분선",
+      "시스템 글꼴, 고정 폭 숫자, 한글 keep-all 줄바꿈",
+      "라이트·다크 모두 1급"
+    ],
+    "rules": [
+      { "name": "열림 전용 주황", "body": "주황(open)은 '예매 열림' 하나에만. 버튼·링크·선택·장식에 쓰지 않는다. 화면에 주황이 보이면 그건 무조건 열린 회차다.", "section": "colors" },
+      { "name": "주황 바탕 = 지금", "body": "지나간 열림은 주황 바탕을 깔지 않고 시각만 open-text로 쓴다.", "section": "colors" },
+      { "name": "두 층 분리", "body": "내 조건 층(청록)과 CGV 상태 층(주황·회녹)을 섞지 않는다.", "section": "colors" },
+      { "name": "숫자 크기 위계", "body": "위계는 숫자 크기 대비로만. 그림자·배지·장식 없음.", "section": "typography" },
+      { "name": "심야 표기 하나", "body": "모든 화면에서 '00:05 17일 새벽' 한 가지, 위첨자 아님, 14px.", "section": "typography" },
+      { "name": "고리만 그림자", "body": "box-shadow는 오늘·고른 날·고른 주·입력 포커스의 고리 표시에만.", "section": "elevation" }
+    ],
+    "dos": [
+      "모든 규칙 띠를 같은 주로 연다(열린 날이 있는 가장 이른 주, 없으면 이번 주, 남은 날 이틀 이하면 다음 주)",
+      "가장 이른 열린 날 하루만 펼치고 나머지는 '열린 날 n일 더 보기'로 접는다",
+      "지금 열린 회차는 알아챈 시각으로 묶고 처음 3줄만 보인다",
+      "여러 개 고르기는 네모 체크, 하나 고르기는 동그라미",
+      "안내 띠와 설정 묶음은 화면 폭 행 + 구분선"
+    ],
+    "donts": [
+      "좌석 배치도처럼 보이는 격자, 극장 테마, 포스터 카드 그리드",
+      "보라 그라데이션, 유리 효과, 장식용 그림자, 한쪽 세로 막대 강조",
+      "카드·둥근 상자로 목록이나 설정 묶음을 감싸기",
+      "제목 위의 작은 라벨(eyebrow), 섹션 번호, 대시보드 숫자 틀",
+      "주황을 열림 외 용도로 쓰기, 지나간 열림에 주황 바탕 깔기, 상태를 색으로만 구분하기",
+      "회차 시각마다 링크 걸기(딥링크 확정 전), 심야 회차를 위첨자나 '+1'로 쓰기",
+      "데스크톱에서 탭을 위로 옮기거나 여러 열로 펼치기",
+      "CGV 로고·브랜드 요소"
+    ]
+  }
+}

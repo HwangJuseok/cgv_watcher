@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- PWA 아이콘 원본(마스커블 안전 영역 고려: 핵심 도형은 가운데 80% 안). 생성: 직접 작성, 2026-12-05 -->
+  <rect width="512" height="512" fill="#2D5B53"/>
+  <g transform="translate(96 196)">
+    <rect x="0" y="0" width="40" height="120" rx="12" fill="none" stroke="#9FC4BA" stroke-width="10"/>
+    <rect x="47" y="0" width="40" height="120" rx="12" fill="none" stroke="#9FC4BA" stroke-width="10"/>
+    <rect x="94" y="0" width="40" height="120" rx="12" fill="#FF9F43"/>
+    <rect x="141" y="0" width="40" height="120" rx="12" fill="#FF9F43"/>
+    <rect x="188" y="0" width="40" height="120" rx="12" fill="none" stroke="#9FC4BA" stroke-width="10"/>
+    <rect x="235" y="0" width="40" height="120" rx="12" fill="none" stroke="#9FC4BA" stroke-width="10"/>
+    <rect x="282" y="0" width="40" height="120" rx="12" fill="none" stroke="#9FC4BA" stroke-width="10"/>
+  </g>
+</svg>

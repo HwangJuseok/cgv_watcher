@@ -1,16 +1,44 @@
-# 시크릿 / 개인 설정
-config.py
+# ── 시크릿 / 개인 설정 (절대 커밋 금지) ──
+/config.py
 .env
+.env.*
+!.env.example
 *.key
 *.pem
+*.p8
+*.p12
 ssh-key*.key
+vapid_private*.pem
+secrets/
 
-# 사용자 개인정보가 담긴 DB
+# ── 사용자 개인정보가 담긴 DB / 백업 ──
 data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+backups/
 
-# Python
+# ── Python ──
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
 
-# macOS
+# ── Node / 웹 빌드 결과물 ──
+node_modules/
+web/dist/
+
+# ── Xcode ──
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# ── macOS ──
 .DS_Store

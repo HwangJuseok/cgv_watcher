@@ -1,0 +1,34 @@
+{
+ "statusCode": 0,
+ "statusMessage": "조회 되었습니다.",
+ "data": [
+  {
+   "scnYmd": "20261216",
+   "hldyYn": "N"
+  },
+  {
+   "scnYmd": "20261217",
+   "hldyYn": "N"
+  },
+  {
+   "scnYmd": "20261218",
+   "hldyYn": "N"
+  },
+  {
+   "scnYmd": "20261219",
+   "hldyYn": "N"
+  },
+  {
+   "scnYmd": "20261220",
+   "hldyYn": "N"
+  },
+  {
+   "scnYmd": "20261221",
+   "hldyYn": "N"
+  },
+  {
+   "scnYmd": "20261222",
+   "hldyYn": "N"
+  }
+ ]
+}

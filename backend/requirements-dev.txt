@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+pytest-asyncio>=0.23
+websocket-client>=1.7  # web/scripts/shots.py (화면 스크린샷)

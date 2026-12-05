@@ -1,0 +1,1464 @@
+{
+ "statusCode": 0,
+ "statusMessage": "조회 되었습니다.",
+ "data": [
+  {
+   "coCd": "A420",
+   "regnGrpCd": "01",
+   "regnGrpNm": "서울",
+   "schdCnt": "1274",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0056",
+     "siteNm": "강남",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0001",
+     "siteNm": "강변",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0366",
+     "siteNm": "고덕강일",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0010",
+     "siteNm": "구로",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0063",
+     "siteNm": "대학로",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0252",
+     "siteNm": "동대문",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0230",
+     "siteNm": "등촌",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0009",
+     "siteNm": "명동",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0057",
+     "siteNm": "미아",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0288",
+     "siteNm": "방학",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0030",
+     "siteNm": "불광",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0046",
+     "siteNm": "상봉",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0300",
+     "siteNm": "성신여대입구",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0276",
+     "siteNm": "수유",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0150",
+     "siteNm": "신촌아트레온",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0040",
+     "siteNm": "압구정",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "P001",
+     "siteNm": "씨네드쉐프 압구정",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0112",
+     "siteNm": "여의도",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0292",
+     "siteNm": "연남",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0059",
+     "siteNm": "영등포타임스퀘어",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0074",
+     "siteNm": "왕십리",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0013",
+     "siteNm": "용산아이파크몰",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "P013",
+     "siteNm": "씨네드쉐프 용산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0131",
+     "siteNm": "중계",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0199",
+     "siteNm": "천호",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0107",
+     "siteNm": "청담씨네시티",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0223",
+     "siteNm": "피카디리1958",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0191",
+     "siteNm": "홍대",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 29
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "02",
+   "regnGrpNm": "경기",
+   "schdCnt": "1755",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0260",
+     "siteNm": "경기광주",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0270",
+     "siteNm": "고양백석",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0374",
+     "siteNm": "고양행신",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0257",
+     "siteNm": "광교",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0348",
+     "siteNm": "광명역",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0232",
+     "siteNm": "구리",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0358",
+     "siteNm": "구리갈매",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0344",
+     "siteNm": "기흥",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0278",
+     "siteNm": "김포",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0188",
+     "siteNm": "김포운양",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0298",
+     "siteNm": "김포한강",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0329",
+     "siteNm": "남양주화도",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0351",
+     "siteNm": "다산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0124",
+     "siteNm": "동백",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0041",
+     "siteNm": "동수원",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0106",
+     "siteNm": "동탄",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0359",
+     "siteNm": "동탄그랑파사쥬",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0265",
+     "siteNm": "동탄역",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0233",
+     "siteNm": "동탄호수공원",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0226",
+     "siteNm": "배곧",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0155",
+     "siteNm": "범계",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0015",
+     "siteNm": "부천",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0194",
+     "siteNm": "부천역",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0196",
+     "siteNm": "서현",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0143",
+     "siteNm": "소풍",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0274",
+     "siteNm": "스타필드시티위례",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0055",
+     "siteNm": "신세계경기",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0211",
+     "siteNm": "안산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0279",
+     "siteNm": "안성",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0003",
+     "siteNm": "야탑",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0262",
+     "siteNm": "양주옥정",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0338",
+     "siteNm": "역곡",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0004",
+     "siteNm": "오리",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0307",
+     "siteNm": "오산중앙",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0271",
+     "siteNm": "용인",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0113",
+     "siteNm": "의정부",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0205",
+     "siteNm": "이천",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0054",
+     "siteNm": "일산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0148",
+     "siteNm": "파주문산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0371",
+     "siteNm": "파주운정",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0195",
+     "siteNm": "평촌",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0052",
+     "siteNm": "평택",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0334",
+     "siteNm": "평택고덕",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0214",
+     "siteNm": "평택소사",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0309",
+     "siteNm": "포천",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0301",
+     "siteNm": "화성봉담",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0145",
+     "siteNm": "화정",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0365",
+     "siteNm": "Drive In 용인 크랙사이드",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 52
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "03",
+   "regnGrpNm": "인천",
+   "schdCnt": "402",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0043",
+     "siteNm": "계양",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0021",
+     "siteNm": "부평",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0325",
+     "siteNm": "송도타임스페이스",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0002",
+     "siteNm": "인천",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0296",
+     "siteNm": "인천가정",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0340",
+     "siteNm": "인천도화",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0352",
+     "siteNm": "인천시민공원",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0258",
+     "siteNm": "인천연수",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0269",
+     "siteNm": "인천학익",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0308",
+     "siteNm": "주안역",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0235",
+     "siteNm": "청라",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 11
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "04",
+   "regnGrpNm": "강원",
+   "schdCnt": "136",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0139",
+     "siteNm": "강릉",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0355",
+     "siteNm": "기린",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0354",
+     "siteNm": "원통",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0281",
+     "siteNm": "인제",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0070",
+     "siteNm": "춘천",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 5
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "05",
+   "regnGrpNm": "대전/충청",
+   "schdCnt": "795",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0370",
+     "siteNm": "논산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0207",
+     "siteNm": "당진",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0007",
+     "siteNm": "대전",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0286",
+     "siteNm": "대전가수원",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0154",
+     "siteNm": "대전가오",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0202",
+     "siteNm": "대전탄방",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0127",
+     "siteNm": "대전터미널",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0091",
+     "siteNm": "서산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0219",
+     "siteNm": "세종",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0356",
+     "siteNm": "아산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0206",
+     "siteNm": "유성노은",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0369",
+     "siteNm": "천안",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0293",
+     "siteNm": "천안터미널",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0110",
+     "siteNm": "천안펜타포트",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0228",
+     "siteNm": "청주(서문)",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0142",
+     "siteNm": "청주지웰시티",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0319",
+     "siteNm": "청주터미널",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0328",
+     "siteNm": "충주교현",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0377",
+     "siteNm": "홍성",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 20
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "06",
+   "regnGrpNm": "대구",
+   "schdCnt": "340",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0345",
+     "siteNm": "대구",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0375",
+     "siteNm": "대구수성",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0108",
+     "siteNm": "대구스타디움",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0343",
+     "siteNm": "대구연경",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0216",
+     "siteNm": "대구월성",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0256",
+     "siteNm": "대구죽전",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0147",
+     "siteNm": "대구한일",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0109",
+     "siteNm": "대구현대",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 8
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "07",
+   "regnGrpNm": "부산/울산",
+   "schdCnt": "669",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0061",
+     "siteNm": "대연",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0042",
+     "siteNm": "동래",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0337",
+     "siteNm": "부산명지",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0005",
+     "siteNm": "서면",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0285",
+     "siteNm": "서면삼정타워",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0303",
+     "siteNm": "서면상상마당",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0089",
+     "siteNm": "센텀시티",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "P004",
+     "siteNm": "씨네드쉐프 센텀",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0160",
+     "siteNm": "아시아드",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0335",
+     "siteNm": "울산동구",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0128",
+     "siteNm": "울산삼산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0333",
+     "siteNm": "울산성남",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0264",
+     "siteNm": "울산신천",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0246",
+     "siteNm": "울산진장",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0306",
+     "siteNm": "정관",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0245",
+     "siteNm": "하단아트몰링",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0318",
+     "siteNm": "해운대",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0367",
+     "siteNm": "Drive In 영도",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 18
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "08",
+   "regnGrpNm": "경상",
+   "schdCnt": "419",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0263",
+     "siteNm": "거제",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0323",
+     "siteNm": "고성",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0053",
+     "siteNm": "구미",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0240",
+     "siteNm": "김천율곡",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0028",
+     "siteNm": "김해",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0311",
+     "siteNm": "김해율하",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0239",
+     "siteNm": "김해장유",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0033",
+     "siteNm": "마산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0097",
+     "siteNm": "북포항",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0272",
+     "siteNm": "안동",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0234",
+     "siteNm": "양산삼호",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0324",
+     "siteNm": "진주혁신",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0079",
+     "siteNm": "창원더시티",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0283",
+     "siteNm": "창원상남",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 14
+  },
+  {
+   "coCd": "A420",
+   "regnGrpCd": "09",
+   "regnGrpNm": "광주/전라/제주",
+   "schdCnt": "799",
+   "newOpenBzplcYn": "N",
+   "siteList": [
+    {
+     "coCd": "A420",
+     "siteNo": "0220",
+     "siteNm": "광양",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0221",
+     "siteNm": "광양 엘에프스퀘어",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0295",
+     "siteNm": "광주금남로",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0193",
+     "siteNm": "광주상무",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0210",
+     "siteNm": "광주용봉",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0218",
+     "siteNm": "광주첨단",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0244",
+     "siteNm": "광주충장로",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0215",
+     "siteNm": "광주하남",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0237",
+     "siteNm": "나주",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0280",
+     "siteNm": "목포평화광장",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0225",
+     "siteNm": "서전주",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0268",
+     "siteNm": "순천신대",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0315",
+     "siteNm": "여수웅천",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0020",
+     "siteNm": "익산",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0213",
+     "siteNm": "전주고사",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0336",
+     "siteNm": "전주에코시티",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0179",
+     "siteNm": "전주효자",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0186",
+     "siteNm": "정읍",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0302",
+     "siteNm": "제주",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    },
+    {
+     "coCd": "A420",
+     "siteNo": "0259",
+     "siteNm": "제주노형",
+     "bzplcOperStusNm": "운영중",
+     "distance": null,
+     "movkndCd": null
+    }
+   ],
+   "regnGrpCnt": 20
+  }
+ ]
+}

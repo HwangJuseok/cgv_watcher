@@ -1,0 +1,122 @@
+{
+ "statusCode": 0,
+ "statusMessage": "조회 되었습니다.",
+ "data": {
+  "tcscnsCdList": [
+   {
+    "coCd": "A420",
+    "sscnsNo": "8",
+    "sscnsNm": "DOLBY ATMOS",
+    "sscnsClsCd": "01",
+    "movkndCd": "06",
+    "movkndNm": "4DX 3D",
+    "tcscnsGradCd": "02",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0716eddc934d3726415691ef9fe503b73505.jpg"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "4",
+    "sscnsNm": "SCREENX",
+    "sscnsClsCd": "01",
+    "movkndCd": "08",
+    "movkndNm": "4DX 2D",
+    "tcscnsGradCd": "02",
+    "imageUrl": "cgvpomscontent/ips/sscns/2026/0519a662ae61a06746b89e0813c63eea387e.png"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "3",
+    "sscnsNm": "ULTRA 4DX",
+    "sscnsClsCd": "01",
+    "movkndCd": "09",
+    "movkndNm": "4DX 2D(4K)",
+    "tcscnsGradCd": "02",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0716819c5ad6c56d427ab2bf8a2802e3130b.jpg"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "2",
+    "sscnsNm": "4DX",
+    "sscnsClsCd": "01",
+    "movkndCd": "03",
+    "movkndNm": "2D(4K)",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0714d71cc447fe4047c4b1f73fadb8580cf6.jpg"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "1",
+    "sscnsNm": "IMAX",
+    "sscnsClsCd": "01",
+    "movkndCd": "04",
+    "movkndNm": "3D",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/vps/sscns/2025/0714c2026b4931014440a2bf924941c957a3.mp4"
+   }
+  ],
+  "prestigeList": [
+   {
+    "coCd": "A420",
+    "sscnsNo": "16",
+    "sscnsNm": "PREMIUM",
+    "sscnsClsCd": "02",
+    "movkndCd": "01",
+    "movkndNm": "필름",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0716bfaee31ff6db4aee96a112331095c838.png"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "15",
+    "sscnsNm": "THE PRIVATE CINEMA",
+    "sscnsClsCd": "02",
+    "movkndCd": "01",
+    "movkndNm": "필름",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0716d3b1b33ea0f24e27b6687f35b75cc128.jpg"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "14",
+    "sscnsNm": "GOLD CLASS",
+    "sscnsClsCd": "02",
+    "movkndCd": "01",
+    "movkndNm": "필름",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0716cbd56f2fe90d4603a02e0c6a946a2ce4.jpg"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "13",
+    "sscnsNm": "TEMPUR CINEMA",
+    "sscnsClsCd": "02",
+    "movkndCd": "01",
+    "movkndNm": "필름",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0716488b1ea133c2423da136212199c53aa4.png"
+   },
+   {
+    "coCd": "A420",
+    "sscnsNo": "11",
+    "sscnsNm": "SUITE CINEMA",
+    "sscnsClsCd": "02",
+    "movkndCd": "01",
+    "movkndNm": "필름",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/0716b4a0e81e844e43e080211d26a1684d1d.jpg"
+   }
+  ],
+  "conceptList": [
+   {
+    "coCd": "A420",
+    "sscnsNo": "10",
+    "sscnsNm": "CINE & FORÊT",
+    "sscnsClsCd": "03",
+    "movkndCd": "01",
+    "movkndNm": "필름",
+    "tcscnsGradCd": "01",
+    "imageUrl": "cgvpomscontent/ips/sscns/2025/07165acdd527d8824aa6bb1f5940a282fee0.png"
+   }
+  ]
+ }
+}
