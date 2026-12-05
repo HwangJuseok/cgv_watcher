@@ -155,3 +155,13 @@ def test_me_preferences(client, conn):
     _, h = login(client, conn)
     assert client.patch("/api/v1/me", json={"new_movie_alert": True}, headers=h).json()["new_movie_alert"] is True
     assert client.get("/api/v1/auth/me", headers=h).json()["new_movie_alert"] is True
+
+
+def test_admin_follows_current_settings(settings, conn):
+    """DB 플래그가 남아 있어도 설정에서 빠진 사용자는 관리자 아님."""
+    from dataclasses import replace
+    seed_catalog(conn)
+    c = TestClient(create_app(replace(settings, admin_telegram_ids=frozenset())))
+    _, h = login(c, conn, "999", admin=True)
+    assert c.get("/api/v1/admin/stats", headers=h).status_code == 403
+    assert c.get("/api/v1/auth/me", headers=h).json()["is_admin"] is False

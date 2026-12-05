@@ -27,12 +27,15 @@ def get_conn(request: Request):
         conn.close()
 
 
-def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer), conn=Depends(get_conn)) -> dict:
+def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer), conn=Depends(get_conn),
+                 settings=Depends(get_settings)) -> dict:
     if creds is None or creds.scheme.lower() != "bearer" or not creds.credentials:
         raise HTTPException(401, "토큰이 필요합니다", headers={"WWW-Authenticate": "Bearer"})
     user = user_store.resolve_token(conn, creds.credentials, utcnow())
     if not user:
         raise HTTPException(401, "유효하지 않은 토큰입니다", headers={"WWW-Authenticate": "Bearer"})
+    # 관리자 여부는 현재 설정(ADMIN_TELEGRAM_IDS)을 기준으로 한다. 설정에서 빼면 바로 권한이 사라진다.
+    user["is_admin"] = int(str(user["telegram_user_id"]) in settings.admin_telegram_ids)
     return user
 
 

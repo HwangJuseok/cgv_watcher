@@ -21,6 +21,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Cont
 from ..core.config import load_settings
 from ..core.db import open_db, tx
 from ..core.dates import DateCondition, describe
+from ..core.notify.telegram import split_text
 from ..core.screens import SCREEN_TYPES, label
 from ..core.status import block_info, rule_view
 from ..core.store import catalog
@@ -94,7 +95,8 @@ async def cmd_list(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     for r in rules:
         v = rule_view(conn, r, s, now, block=block)
         parts.append(format_rule(v, s))
-    await update.effective_message.reply_text("\n\n".join(parts))
+    for chunk in split_text("\n\n".join(parts)):  # 텔레그램 4096자 제한
+        await update.effective_message.reply_text(chunk)
 
 
 def format_rule(v: dict, s) -> str:
